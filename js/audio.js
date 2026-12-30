@@ -35,6 +35,11 @@ export class Audio {
     limiter.connect(ctx.destination);
 
     this.echoIn = new GainNode(ctx, { gain: 0.5 });
+    // All strings pass here before the echo comes back, so the head can send them to it safely.
+    this.strings = new GainNode(ctx);
+    this.headSend = new GainNode(ctx, { gain: 0 });
+    this.strings.connect(this.master);
+    this.strings.connect(this.headSend).connect(this.echoIn);
     this.delay = new DelayNode(ctx, { maxDelayTime: 2, delayTime: 0.3 });
     this.feedback = new GainNode(ctx, { gain: 0.3 });
     const dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 2600 });
@@ -90,7 +95,7 @@ export class Audio {
     low2.connect(dry).connect(wah);
     low2.connect(band).connect(wet).connect(wah);
     wah.connect(wah2).connect(amp);
-    amp.connect(gate).connect(this.master);
+    amp.connect(gate).connect(this.strings);
     gate.connect(send).connect(this.echoIn);
     sweep.start(now);
     const oscs = WAVES.map(w => {
@@ -123,7 +128,8 @@ export class Audio {
   }
 
   // Called every frame: make the sound match the stage.
-  sync(scene) {
+  // "head" (0..1) adds echo to everything, with or without the echo module.
+  sync(scene, head = 0) {
     this.scene = scene;
     this.turnRound(scene);
     const all = [...scene.strings, ...scene.leads], seen = new Set();
@@ -133,7 +139,8 @@ export class Audio {
     this.set(this.vibrato.frequency, value.vibrato.rate, 0.03);
     this.set(this.wave.frequency, TICKS / value.wave.ticks / beat, 0.03);
     this.set(this.delay.delayTime, Math.min(1.9, value.echo.ticks / TICKS * beat), 0.1);
-    this.set(this.feedback.gain, value.echo.feedback, 0.05);
+    this.set(this.feedback.gain, Math.min(0.86, value.echo.feedback + 0.35 * head), 0.05);
+    this.set(this.headSend.gain, 1.3 * head, 0.05);
     this.env = value.envelope;
     this.pulse.ticks = value.pulse.ticks; this.pulse.gate = value.pulse.gate;
 

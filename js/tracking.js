@@ -1,7 +1,7 @@
 // Camera -> hands and face, with MediaPipe (globals Hands and FaceMesh).
 // Output is in stage pixels, already mirrored like the picture on screen.
 
-import { handPose, turnBetween, fingersOpen, mouthShape } from './body.js';
+import { handPose, turnBetween, fingersOpen, mouthShape, headTurn, headAmount } from './body.js';
 
 const PINCH_ON = 0.30, PINCH_OFF = 0.46;   // thumb-index gap over palm size
 const KEEP_MS = 280;                        // survive short tracking dropouts
@@ -31,6 +31,9 @@ export class Tracker {
     this.faceMiss = 0;
     this.mouth = null;             // { open, wide } while a face is seen
     this.watchMouth = false;       // read the face more often
+    this.watchHead = false;
+    this.head = 0;                 // how far the head is turned, 0..1
+    this.restHead();
     this.running = false;
     this.nextId = 1;
   }
@@ -65,7 +68,7 @@ export class Tracker {
         lastTime = v.currentTime;
         try {
           await this.hands.send({ image: v });
-          if (frame++ % (this.watchMouth ? 2 : 6) === 0) await this.faceModel.send({ image: v });
+          if (frame++ % (this.watchMouth ? 2 : this.watchHead ? 3 : 6) === 0) await this.faceModel.send({ image: v });
         } catch (e) { this.running = false; onError(e); return; }
       }
       await new Promise(requestAnimationFrame);
@@ -76,8 +79,12 @@ export class Tracker {
     this.running = false;
     this.stream?.getTracks().forEach(t => t.stop());
     this.video.srcObject = null;
-    this.tracks = []; this.face = this.mouth = null;
+    this.tracks = []; this.face = this.mouth = null; this.head = 0;
+    this.restHead();
   }
+
+  // Learn again which way the player faces: the camera is often off to one side.
+  restHead() { this.rest = null; this.restSamples = []; }
 
   // Same crop as CSS object-fit: cover, then mirrored.
   toStage(p) {
@@ -133,12 +140,17 @@ export class Tracker {
   }
 
   onFace(points) {
-    if (!points) { if (++this.faceMiss > 4) this.face = this.mouth = null; return; }
+    if (!points) { if (++this.faceMiss > 4) { this.face = this.mouth = null; this.head = 0; } return; }
     this.faceMiss = 0;
     const p = i => this.toStage(points[i]), top = p(10), chin = p(152);
     const pick = Object.fromEntries([10, 13, 14, 33, 78, 152, 263, 308].map(i => [i, p(i)]));
     const now = mouthShape(pick), was = this.mouth || now;
     this.mouth = { open: was.open + (now.open - was.open) * 0.6, wide: was.wide + (now.wide - was.wide) * 0.4 };
+    const turn = headTurn(pick);
+    if (this.rest === null) {
+      this.restSamples.push(turn);
+      if (this.restSamples.length >= 12) this.rest = this.restSamples.sort((a, b) => a - b)[6];
+    } else this.head += (headAmount(turn, this.rest) - this.head) * 0.35;
     this.face = { x: (top.x + chin.x) / 2, y: (top.y + chin.y) / 2, r: gap(top, chin) * 0.66, lips: LIPS.map(p) };
   }
 }

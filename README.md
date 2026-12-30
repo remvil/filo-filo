@@ -16,6 +16,7 @@ Il video non lascia il computer: mani e viso sono riconosciuti nel browser.
 | Gira o allunga un capo | Forma d'onda e volume |
 | Porta un filo a sinistra | Lo toglie |
 | Trascina un modulo vicino ai fili | Filtri, inviluppo, onda, vibrato, impulso, eco |
+| Gira la testa, da un lato o dall'altro | Aumenta l'eco |
 | Pulsante «Bocca» | La bocca apre il filtro, come un talk box |
 
 ## Sviluppo

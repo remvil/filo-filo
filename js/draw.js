@@ -90,6 +90,18 @@ export class Painter {
     g.strokeStyle = col; g.lineWidth = 7; g.stroke();
   }
 
+  // Echoes of the face, one inside the other, as the head turns.
+  echoes(f, amount) {
+    const g = this.g;
+    for (let i = 1; i <= 4; i++) {
+      const seen = Math.min(1, Math.max(0, amount * 4 - i + 1));
+      if (!seen) break;
+      g.globalAlpha = seen * (1 - i * .17);
+      this.disc(f.x, f.y, f.r + i * 20, null, TEAL, 5);
+    }
+    g.globalAlpha = 1;
+  }
+
   face(f) {
     this.g.setLineDash([2, 12]);
     this.disc(f.x, f.y, f.r, null, CREAM, 4);

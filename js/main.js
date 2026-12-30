@@ -13,7 +13,7 @@ const handUI = new HandUI();
 const tracker = new Tracker(video, () => ({ w: scene.w, h: scene.h }));
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
-let audio = null, playing = false, cameraOn = false, mouthOn = false, wahSeen = false, phase = 0, last = 0;
+let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, wahSeen = false, phase = 0, last = 0;
 
 function fit() {
   const bar = $('bar').offsetHeight;
@@ -29,7 +29,8 @@ function ensureAudio() {
 function show(on) {
   playing = on;
   $('start').hidden = on; $('bar').hidden = !on; $('hint').hidden = !on; $('tune').hidden = !on;
-  $('mouth').hidden = !cameraOn;
+  $('mouth').hidden = $('head').hidden = !cameraOn;
+  if (on && cameraOn) setHead(true);
   fit();
   if (on && !scene.strings.length) menu.examples();
 }
@@ -65,7 +66,7 @@ $('goCam').onclick = async () => {
 };
 
 function leave() {
-  tracker.stop(); cameraOn = false; setMouth(false); audio?.speak(null);
+  tracker.stop(); cameraOn = false; setMouth(false); setHead(false); audio?.speak(null);
   scene.clear(); audio?.sync(scene); menu.close();
   video.hidden = $('tint').hidden = true;
   show(false);
@@ -76,6 +77,12 @@ function setMouth(on) {
   $('mouth').setAttribute('aria-pressed', on);
 }
 $('mouth').onclick = () => setMouth(!mouthOn);
+function setHead(on) {
+  headOn = tracker.watchHead = on;
+  if (on) tracker.restHead();         // wherever you are looking now is "straight ahead"
+  $('head').setAttribute('aria-pressed', on);
+}
+$('head').onclick = () => setHead(!headOn);
 $('clear').onclick = () => {
   if (scene.strings.length) scene.clear();
   else { scene.undoClear(); setMode(scene.mode); menu.paint(); }
@@ -175,6 +182,7 @@ function paintStage(t) {
   const isHot = item => build && hover.some(h => h?.item === item);
   const face = tracker.face, count = new Map();
   if (face) painter.face(face);
+  if (face && headOn) painter.echoes(face, tracker.head);
   if (face && mouthOn && tracker.mouth) painter.lips(face, tracker.mouth, phase);
   for (const s of [...strings, ...leads]) {
     const glow = audio.glow(s.id), { first, modules: chain, wires } = scene.routeOf(s);
@@ -204,7 +212,7 @@ function frame() {
     const hands = tracker.tracks;
     const free = handUI.update(hands.map(({ id, x, y, down, turn, spread }) => ({ id, x, y, down, turn, spread })), id => scene.busy(id), t);
     scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn }], t);
-    audio.sync(scene);
+    audio.sync(scene, headOn ? tracker.head : 0);
     audio.speak(mouthOn ? tracker.mouth : null);   // no face in view: leave the sound alone
     paintStage(t);
     paintTransport();

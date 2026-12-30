@@ -37,3 +37,13 @@ export function mouthShape(face) {
   const width = gap(face[78], face[308]) / (gap(face[33], face[263]) || 1);
   return { open: clamp01((open - 0.015) / 0.17), wide: clamp01((width - 0.4) / 0.3) };
 }
+
+// Head turned left or right, in radians: 0 when the eyes are level with the camera.
+export function headTurn(face) {
+  const across = sub(face[263], face[33]);
+  return Math.atan2(across[2], Math.hypot(across[0], across[1]));
+}
+
+// From the turn to an amount, 0..1. Either side counts; small movements do not.
+const HEAD_FREE = 0.17, HEAD_FULL = 0.6;     // about 10 and 35 degrees
+export const headAmount = (turn, rest) => clamp01((Math.abs(turn - rest) - HEAD_FREE) / (HEAD_FULL - HEAD_FREE));
