@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Filo Filo, synth a gesti</title>
+<meta name="claude:search" content="A hand-gesture synthesizer prototype in augmented reality, in Italian. The camera tracks two hands and the face: pinch and hold to create a vibrating string, move it to bend the pitch, let go and it settles on the closest note of a scale. Discs for filters, envelope, wave, vibrato, pulse and echo form chains near the strings, a clock moves the strings through four chords, ready-made patches start it off, turning the wrist gives a wah filter, the mouth can work as a talk box, and a play mode works like a theremin. Full-screen camera view, also playable with the mouse. Similar in spirit to the Reactable.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{--ground:#2a1410;--cream:#fff1d6;--red:#ff5a36}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--ground);color:var(--cream);color-scheme:dark;font:500 16px/1.45 "Familjen Grotesk",system-ui,sans-serif}
+[hidden]{display:none!important}
+#cam,#stage,#over{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;transform:scaleX(-1);filter:grayscale(1) contrast(1.05) brightness(.8)}
+#tint{position:fixed;inset:0;background:#a8573f;mix-blend-mode:multiply;pointer-events:none}
+#over{pointer-events:none;z-index:5}
+#stage{touch-action:none;cursor:crosshair}
+button{font:inherit;color:inherit;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#5a2d20;cursor:pointer}
+button:hover{background:#74402f}
+button:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+button.main{background:var(--red);color:#2a1410;font-weight:700}
+button.main:hover{background:#ff7a5b}
+#bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
+#bar button{pointer-events:auto}
+.over{background:#8a4d39!important;color:var(--cream)!important;box-shadow:0 0 0 4px var(--cream)}
+.hit{background:var(--cream)!important;color:#2a1410!important}
+[aria-pressed=true]{background:#ffd14d;color:#2a1410;font-weight:700}
+[aria-pressed=true]:hover{background:#ffdf85}
+#tune{position:fixed;top:18px;right:28px;z-index:3;display:flex;gap:10px}
+#tune button{min-height:60px;border-radius:30px;padding:0 24px;font-size:18px}
+#menu,#examples{position:fixed;inset:0;z-index:2;overflow:auto;padding:92px max(28px,5vw) 24px;background:#2a1410b8}
+h2{font-size:17px;margin-block:12px 7px}h2:first-child{margin-top:0}
+#menu button{min-height:58px;padding:0 6px;border-radius:18px;line-height:1.15;font-size:18px}
+.tiles{display:grid;gap:10px}
+#scales{grid-template-columns:repeat(4,1fr)}
+#roots{grid-template-columns:repeat(12,1fr)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+.trio{grid-template-columns:repeat(3,1fr);align-items:center;text-align:center}
+.trio span{font-size:18px;font-weight:700}
+#patches{grid-template-columns:repeat(4,1fr)}
+#examples button{min-height:170px;padding:16px;border-radius:22px;text-align:left;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;line-height:1.3}
+#patches b{font-size:24px;line-height:1.1}
+#cells{display:flex;gap:8px;pointer-events:auto}
+.cell{width:56px;padding:0;font-size:18px;font-weight:700}
+.cell[aria-pressed=true]{background:linear-gradient(90deg,#fff1d6 var(--done,0%),#ffd14d var(--done,0%))}
+.panel-open #stage{opacity:.2}.panel-open #bar{visibility:hidden}
+#hint{position:fixed;bottom:72px;left:16px;right:16px;margin-inline:auto;width:max-content;max-width:calc(100% - 32px);padding:9px 18px;border-radius:20px;background:#2a1410d9;text-align:center;pointer-events:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:24px max(24px,5vw) 28px;pointer-events:none;overflow:auto}
+#start>*{max-width:1100px;width:100%;margin-inline:auto}
+#start button{pointer-events:auto}
+h1{font-size:clamp(40px,7vw,64px);line-height:1;margin-block:0 6px;letter-spacing:-.02em}
+#start p{margin-block:0 18px}
+ol{list-style:none;padding:0;margin-block:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 28px}
+li b{display:block;font-size:18px}
+.go{display:flex;flex-wrap:wrap;gap:10px}
+#note{min-height:1.45em;margin-block:14px 0!important;font-size:14px}
+@media(max-width:760px){#scales{grid-template-columns:1fr 1fr}#roots{grid-template-columns:repeat(6,1fr)}.pair{grid-template-columns:1fr}#menu button{min-height:52px;font-size:16px}#tune{left:16px;right:16px;justify-content:flex-end}#tune button{padding:0 12px;font-size:15px;min-height:48px}#tune{gap:6px}#patches{grid-template-columns:1fr 1fr}#examples button{min-height:130px}#hint{bottom:128px}}
+@media(max-width:480px){#tune{flex-wrap:wrap}#menu,#examples{padding-top:134px}#patches b{font-size:18px}#examples button{padding:12px}#hint{bottom:180px}}
+@media(max-height:560px){ol{display:none}}
+</style></head><body>
+<video id="cam" playsinline muted hidden></video>
+<div id="tint" hidden></div>
+<canvas id="stage" aria-label="Area in cui si creano e si suonano gli oscillatori"></canvas>
+
+<section id="start">
+  <h1>Filo Filo</h1>
+  <p>Un oscillatore è un filo teso tra le tue mani.</p>
+  <ol>
+    <li><b>Crea</b>Pizzica in un punto vuoto e tieni fermo, oppure pizzica con due mani e allontanale. L'altezza decide la nota.</li>
+    <li><b>Suona</b>Pizzica il centro e muovilo: il suono scivola e vibra con la mano. Gira il polso per il wah. Quando lasci, si posa sulla nota esatta.</li>
+    <li><b>Dai forma</b>Gira un capo per la forma d'onda, allungalo per il volume. Porta il filo a sinistra per toglierlo.</li>
+    <li><b>Collega</b>Trascina vicino ai fili filtri, inviluppo, impulso, eco. I moduli vicini formano una catena; il braccio li regola.</li>
+  </ol>
+  <div class="go"><button class="main" id="goCam">Accendi la telecamera</button><button id="goMouse">Prova con il mouse</button></div>
+  <p id="note" role="status">Le immagini restano sul tuo computer: il riconoscimento avviene nel browser.</p>
+</section>
+
+<div id="hint" role="status" hidden></div>
+<div id="bar" hidden>
+  <button id="run" aria-pressed="true">Ferma</button>
+  <button id="round" aria-pressed="true">Giro</button>
+  <span id="cells"></span>
+  <button id="mouth" aria-pressed="false" hidden>Bocca</button>
+  <button id="mute" aria-pressed="false">Silenzia</button>
+  <button id="clear">Togli tutti</button>
+  <button id="stop" data-no-hand>Esci</button>
+</div>
+<div id="menu" hidden>
+  <h2>Scala</h2><div class="tiles" id="scales"></div>
+  <h2>Tonica</h2><div class="tiles" id="roots"></div>
+  <div class="pair">
+    <div><h2>Tempo</h2><div class="tiles trio"><button id="bpmDown">Più lento</button><span id="bpm" role="status">100 BPM</span><button id="bpmUp">Più veloce</button></div></div>
+    <div><h2>Il giro cambia ogni</h2><div class="tiles trio" id="bars"></div></div>
+    <div><h2>Aggancio mentre muovi</h2><div class="tiles trio" id="magnets"></div></div>
+    <div><h2>Ottava</h2><div class="tiles trio" id="octaves"><button id="octDown">Più bassa</button><span id="octave" role="status">A4 al centro</span><button id="octUp">Più alta</button></div></div>
+  </div>
+</div>
+<div id="examples" hidden>
+  <h2>Scegli da dove partire</h2><div class="tiles" id="patches"></div>
+</div>
+<div id="tune" hidden>
+  <button id="build" aria-pressed="true">Costruisci</button>
+  <button id="play" aria-pressed="false">Suona</button>
+  <button id="examplesBtn" aria-expanded="false" aria-controls="examples">Esempi</button>
+  <button id="menuBtn" aria-expanded="false" aria-controls="menu">A cromatica</button>
+</div>
+<canvas id="over" aria-hidden="true"></canvas>
+
+<script src="lib/hands/hands.js"></script>
+<script src="lib/mesh/face_mesh.js"></script>
+<script type="module" src="js/main.js"></script>
+</body></html>
