@@ -10,8 +10,8 @@
 // Any element with data-stat="name" is counted when clicked.
 // Names: small letters, digits and : _ - up to 40 characters.
 //
-// What leaves the device: app, version, type of system, seconds of use, and the list of features
-// used. The id is made up when the page opens and is never stored, so visits cannot be linked.
+// What leaves the device: app, version, type of system, seconds of use, the clock's distance
+// from UTC (to tell if the place is believable), and the list of features used. The id is made up when the page opens and is never stored, so visits cannot be linked.
 // Nothing here can break or slow the app: no reply is awaited and every failure is ignored.
 const EVERY_MS = 5 * 60 * 1000, LOOK_MS = 400;
 
@@ -34,7 +34,7 @@ export function createStats({ app, version, url }) {
 
   function send() {
     if (!available || !on || !begun || seconds() < 5) return;
-    const body = JSON.stringify({ id, app, version, platform: platformOf(navigator.userAgent), seconds: seconds(), used });
+    const body = JSON.stringify({ id, app, version, platform: platformOf(navigator.userAgent), seconds: seconds(), offset: -new Date().getTimezoneOffset(), used });
     if (body === sent) return;
     sent = body;
     try { if (!navigator.sendBeacon(url, body)) fetch(url, { method: 'POST', body, keepalive: true, mode: 'no-cors' }).catch(() => {}); } catch { /* offline: never mind */ }
