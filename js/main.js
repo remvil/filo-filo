@@ -73,7 +73,7 @@ function show(on) {
   $('needCamera').hidden = cameraOn;
   if (on && cameraOn) { setHead(true); setMouth(true); }
   fit();
-  if (on) { stats.count(cameraOn ? 'input:camera' : 'input:mouse'); stats.start(); } else stats.stop();
+  if (on) { stats.count(cameraOn ? 'input:camera' : byTouch ? 'input:fingers' : 'input:mouse'); stats.start(); } else stats.stop();
   if (on && !scene.strings.length) menu.examples();
 }
 const menu = setupMenu(scene, { onLoad() { audio.restart(); setMode(scene.mode); } });
@@ -92,11 +92,13 @@ $('goCam').onclick = async () => {
     note.textContent = 'Carico il riconoscimento delle mani (circa 20 MB, solo la prima volta)…';
     await tracker.load();
     cameraOn = true;
+    stats.count('camera:on');
     show(true);
     tracker.run(() => { leave(); note.textContent = 'Il riconoscimento delle mani si è fermato. Riprova, oppure continua senza telecamera.'; });
     note.textContent = '';
   } catch (e) {
     console.error(e);
+    stats.count(`camera:${{ NotAllowedError: 'denied', NotFoundError: 'missing', NotReadableError: 'busy' }[e?.name] || 'failed'}`);
     tracker.stop();
     video.hidden = $('tint').hidden = true;
     note.textContent = {

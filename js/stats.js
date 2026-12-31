@@ -10,14 +10,36 @@
 // Any element with data-stat="name" is counted when clicked.
 // Names: small letters, digits and : _ - up to 40 characters.
 //
-// What leaves the device: app, version, type of system, seconds of use, the clock's distance
-// from UTC (to tell if the place is believable), and the list of features used. The id is made up when the page opens and is never stored, so visits cannot be linked.
+//   stats.during('seconds', () => scene.mode);           time spent on each value, as "seconds:harp"
+//
+// What leaves the device: app, version, type of system, browser, device and language, the site the
+// visitor came from (or the ?da= tag of the link), seconds of use, the clock's distance from UTC
+// (for the local hour, and to tell if the place is believable), and the list of features used.
+// Who opens the page without starting is counted too, as a visit. The id is made up when the page opens and is never stored, so visits cannot be linked.
 // Nothing here can break or slow the app: no reply is awaited and every failure is ignored.
 const EVERY_MS = 5 * 60 * 1000, LOOK_MS = 400;
 
-export function platformOf(agent) {
-  return /android/i.test(agent) ? 'android' : /iphone|ipad/i.test(agent) ? 'ios' : /mac/i.test(agent) ? 'mac'
+// An iPad says it is a Mac, but no Mac has a touch screen.
+export function platformOf(agent, touches = 0) {
+  return /android/i.test(agent) ? 'android' : /iphone|ipad/i.test(agent) || (/mac/i.test(agent) && touches > 1) ? 'ios' : /mac/i.test(agent) ? 'mac'
     : /windows/i.test(agent) ? 'windows' : /linux|x11/i.test(agent) ? 'linux' : 'other';
+}
+
+export function deviceOf(agent, touches = 0) {
+  const system = platformOf(agent, touches);
+  if (system === 'android') return /mobile/i.test(agent) ? 'phone' : 'tablet';
+  return system === 'ios' ? (/iphone/i.test(agent) ? 'phone' : 'tablet') : 'computer';
+}
+export function browserOf(agent) {
+  for (const [name, test] of [['desktop-app', /electron/i], ['in-app', /instagram|fban|fbav|tiktok|musical_ly|; wv\)/i], ['edge', /edg/i], ['opera', /opr\//i],
+    ['samsung', /samsungbrowser/i], ['firefox', /firefox|fxios/i], ['chrome', /chrome|crios/i], ['safari', /safari/i]]) if (test.test(agent)) return name;
+  return 'other';
+}
+// Only the name of the site, never the full address.
+export function sourceOf(search, referrer, here) {
+  const tag = (new URLSearchParams(search).get('da') || '').toLowerCase();
+  if (/^[a-z0-9][a-z0-9-]{0,29}$/.test(tag)) return tag;
+  try { const { hostname } = new URL(referrer); return hostname === here ? '' : hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 
 export function createStats({ app, version, url }) {
@@ -27,17 +49,24 @@ export function createStats({ app, version, url }) {
   const refused = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
   const available = !!url && !!id && !refused;
 
+  const agent = navigator.userAgent, touches = navigator.maxTouchPoints || 0;
+  const about = {
+    app, version, platform: platformOf(agent, touches), device: deviceOf(agent, touches), browser: browserOf(agent),
+    lang: (navigator.language || '').slice(0, 2).toLowerCase(), source: sourceOf(location.search, document.referrer, location.hostname),
+  };
+
   const seconds = () => Math.round((active + (since === null ? 0 : performance.now() - since)) / 1000);
   const watched = [];
   const pause = () => { if (since !== null) { active += performance.now() - since; since = null; } };
   const resume = () => { if (begun && since === null && document.visibilityState === 'visible') since = performance.now(); };
 
   function send() {
-    if (!available || !on || !begun || seconds() < 5) return;
-    const body = JSON.stringify({ id, app, version, platform: platformOf(navigator.userAgent), seconds: seconds(), offset: -new Date().getTimezoneOffset(), used });
+    if (!available || !on || (begun && seconds() < 5)) return;
+    const to = begun ? url : url.replace(/session$/, 'visit');
+    const body = JSON.stringify({ id, ...about, seconds: seconds(), offset: -new Date().getTimezoneOffset(), used });
     if (body === sent) return;
     sent = body;
-    try { if (!navigator.sendBeacon(url, body)) fetch(url, { method: 'POST', body, keepalive: true, mode: 'no-cors' }).catch(() => {}); } catch { /* offline: never mind */ }
+    try { if (!navigator.sendBeacon(to, body)) fetch(to, { method: 'POST', body, keepalive: true, mode: 'no-cors' }).catch(() => {}); } catch { /* offline: never mind */ }
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { pause(); send(); } else resume();
@@ -45,7 +74,7 @@ export function createStats({ app, version, url }) {
   addEventListener('pagehide', () => { pause(); send(); });
   setInterval(send, EVERY_MS);
 
-  const count = feature => { if (available && on) used[feature] = Math.min(9999, (used[feature] || 0) + 1); };
+  const count = (feature, times = 1) => { if (available && on) used[feature] = Math.min(99999, (used[feature] || 0) + times); };
   // An app's test may fail while it is loading or closing: that is not worth an error.
   const look = () => { if (since !== null && on) for (const w of watched) try { w(); } catch { /* try again later */ } };
   if (available) {
@@ -66,6 +95,15 @@ export function createStats({ app, version, url }) {
     watch(feature, test) {
       let was = false;
       watched.push(() => { const is = !!test(); if (is && !was) count(feature); was = is; });
+    },
+    during(prefix, read) {
+      let was = performance.now(), part = {};
+      watched.push(() => {
+        const now = performance.now(), value = String(read()).toLowerCase(), d = Math.min(now - was, LOOK_MS * 3);
+        was = now;
+        part[value] = (part[value] || 0) + d;
+        if (part[value] >= 1000) { count(`${prefix}:${value}`, Math.floor(part[value] / 1000)); part[value] %= 1000; }
+      });
     },
     follow(prefix, read) {
       let was;
