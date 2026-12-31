@@ -1,9 +1,9 @@
-// The two full-screen panels, with large targets for hands: ready-made patches, and scale and tempo.
+// The menu: one full-screen panel with large targets for hands, in three pages.
 import { SCALES, MAGNETS } from './scales.js';
-import { TEMPLATES } from './templates.js';
+import { TEMPLATES, surprise } from './templates.js';
 import { noteName } from './waves.js';
 
-const KEY = 'filo-tuning', PANELS = ['menu', 'examples'];
+const KEY = 'filo-tuning', PAGES = ['examples', 'tuning', 'body'];
 const $ = id => document.getElementById(id);
 const pitch = n => noteName(n + 60).replace(/\d/, '');
 
@@ -30,44 +30,47 @@ export function setupMenu(scene, { onLoad }) {
     ...list('bars', [1, 2, 4].map(n => [n, n === 1 ? '1 battuta' : `${n} battute`, n]), 'bars'),
   ];
 
-  for (const t of [...TEMPLATES, null]) {
+  const card = (id, title, text, act) => {
     const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span');
-    b.id = `load-${t?.id || 'empty'}`;
-    name.textContent = t?.name || 'Palco vuoto';
-    about.textContent = t ? `${t.about}. ${t.bpm} BPM` : 'Parti da zero e crea i tuoi fili';
+    b.id = `load-${id}`; name.textContent = title; about.textContent = text;
     b.append(name, about);
-    b.onclick = () => { t ? scene.load(t) : scene.clear(); toggle(null); onLoad(); };
+    b.onclick = () => { act(); toggle(false); onLoad(); };
     $('patches').append(b);
-  }
+  };
+  for (const t of TEMPLATES) card(t.id, t.name, `${t.about}. ${t.bpm} BPM`, () => scene.load(t));
+  card('surprise', 'Sorprendimi', 'Accordi, suoni e ritmo a caso, ogni volta diversi', () => scene.load(surprise()));
+  card('empty', 'Palco vuoto', 'Parti da zero e crea i tuoi fili', () => scene.clear());
 
-  const openPanel = () => PANELS.find(id => !$(id).hidden) || null;
   function paint() {
-    const open = openPanel();
+    const open = !$('menu').hidden;
     marks.forEach(f => f());
     $('octave').textContent = `A${4 + scene.octave} al centro`;
     $('bpm').textContent = `${scene.bpm} BPM`;
-    $('menuBtn').textContent = open === 'menu' ? 'Chiudi' : `${pitch(scene.root)} ${scene.scale.name.toLowerCase()}, ${scene.bpm} BPM`;
-    $('examplesBtn').textContent = open === 'examples' ? 'Chiudi' : 'Esempi';
-    for (const id of PANELS) $(id + 'Btn').setAttribute('aria-expanded', open === id);
-    document.body.classList.toggle('panel-open', !!open);
-    document.body.dataset.panel = open || '';
+    $('status').textContent = `${pitch(scene.root)} ${scene.scale.name.toLowerCase()}, ${scene.bpm} BPM`;
+    $('menuBtn').textContent = open ? 'Chiudi' : 'Menu';
+    $('menuBtn').setAttribute('aria-expanded', open);
+    document.body.classList.toggle('panel-open', open);
+    document.body.dataset.panel = open ? 'menu' : '';
   }
-  function toggle(id) { for (const p of PANELS) $(p).hidden = p !== id; paint(); }
+  function turnTo(page) {
+    for (const id of PAGES) { $(id).hidden = id !== page; $('tab-' + id).setAttribute('aria-pressed', id === page); }
+  }
+  function toggle(open, page) { if (page) turnTo(page); $('menu').hidden = !open; paint(); }
   function change(settings) {
     scene.tune(settings);
     try { localStorage.setItem(KEY, JSON.stringify({ scale: scene.scale.id, root: scene.root, magnet: scene.magnet.id })); } catch { /* not saved */ }
     paint();
   }
-  for (const id of PANELS) {
-    $(id + 'Btn').onclick = () => toggle($(id).hidden ? id : null);
-    $(id).onclick = e => { if (e.target === $(id)) toggle(null); };
-  }
-  addEventListener('keydown', e => { if (e.key === 'Escape') toggle(null); });
+  for (const id of PAGES) $('tab-' + id).onclick = () => turnTo(id);
+  $('menuBtn').onclick = () => toggle($('menu').hidden);
+  $('menu').onclick = e => { if (e.target === $('menu')) toggle(false); };
+  turnTo('examples');
+  addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
   $('octDown').onclick = () => { scene.setOctave(scene.octave - 1); paint(); };
   $('octUp').onclick = () => { scene.setOctave(scene.octave + 1); paint(); };
   const tempo = d => { scene.bpm = Math.min(180, Math.max(50, scene.bpm + d)); paint(); };
   $('bpmDown').onclick = () => tempo(-4);
   $('bpmUp').onclick = () => tempo(4);
   paint();
-  return { close: () => toggle(null), examples: () => toggle('examples'), paint };
+  return { close: () => toggle(false), examples: () => toggle(true, 'examples'), paint };
 }

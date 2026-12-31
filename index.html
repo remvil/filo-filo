@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8">
 <title>Filo Filo, synth a gesti</title>
-<meta name="claude:search" content="A hand-gesture synthesizer prototype in augmented reality, in Italian. The camera tracks two hands and the face: pinch and hold to create a vibrating string, move it to bend the pitch, let go and it settles on the closest note of a scale. Discs for filters, envelope, wave, vibrato, pulse and echo form chains near the strings, a clock moves the strings through four chords, ready-made patches start it off, turning the wrist gives a wah filter, the mouth can work as a talk box, and a play mode works like a theremin. Full-screen camera view, also playable with the mouse. Similar in spirit to the Reactable.">
+<meta name="claude:search" content="A hand-gesture synthesizer prototype in augmented reality, in Italian. The camera tracks two hands and the face: pinch and hold to create a vibrating string, move it to bend the pitch, let go and it settles on the closest note of a scale. Discs for filters, envelope, wave, vibrato, pulse and echo form chains near the strings, a clock moves the strings through four chords, ready-made patches start it off, turning the wrist gives a wah filter, the mouth works as a talk box, turning, tilting and nodding the head change echo, pitch and tempo, gestures can repeat in time, one mode plays like a theremin and another like a laser harp. Full-screen camera view, also playable with the mouse. Similar in spirit to the Reactable.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
 <style>
@@ -28,7 +28,7 @@ button.main:hover{background:#ff7a5b}
 [aria-pressed=true]:hover{background:#ffdf85}
 #tune{position:fixed;top:18px;right:28px;z-index:3;display:flex;gap:10px}
 #tune button{min-height:60px;border-radius:30px;padding:0 24px;font-size:18px}
-#menu,#examples{position:fixed;inset:0;z-index:2;overflow:auto;padding:92px max(28px,5vw) 24px;background:#2a1410b8}
+#menu{position:fixed;inset:0;z-index:2;overflow:auto;padding:92px max(28px,5vw) 24px;background:#2a1410b8}
 h2{font-size:17px;margin-block:12px 7px}h2:first-child{margin-top:0}
 #menu button{min-height:58px;padding:0 6px;border-radius:18px;line-height:1.15;font-size:18px}
 .tiles{display:grid;gap:10px}
@@ -38,8 +38,18 @@ h2{font-size:17px;margin-block:12px 7px}h2:first-child{margin-top:0}
 .trio{grid-template-columns:repeat(3,1fr);align-items:center;text-align:center}
 .trio span{font-size:18px;font-weight:700}
 #patches{grid-template-columns:repeat(4,1fr)}
-#examples button{min-height:170px;padding:16px;border-radius:22px;text-align:left;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;line-height:1.3}
-#patches b{font-size:24px;line-height:1.1}
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin:-74px 180px 20px 0}
+#menu .tabs button{padding:0 24px}
+.waiting{background:linear-gradient(90deg,var(--cream) var(--hold,0%),#8a4d39 var(--hold,0%))!important;color:var(--red)!important}
+.group{display:flex;pointer-events:auto}.group button{border-radius:0}.group button:first-child{border-radius:22px 0 0 22px}.group button:last-child{border-radius:0 22px 22px 0}
+#rec[aria-pressed=true]{background:var(--red)}
+#status{align-self:center;text-shadow:0 0 6px var(--ground),0 0 2px var(--ground);font-size:16px}
+.panel-open #status{display:none}
+#switches{grid-template-columns:repeat(3,1fr)}#needCamera{margin-block:0 14px}
+button:disabled{opacity:.45;cursor:default}
+#menu #examples button,#menu #body button{min-height:142px;padding:16px;border-radius:22px;text-align:left;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;line-height:1.3}
+#menu #body #mute,#menu #body #stop{min-height:64px}
+#menu b{font-size:23px;line-height:1.1}#menu span{font-size:16px}
 #cells{display:flex;gap:8px;pointer-events:auto}
 .cell{width:56px;padding:0;font-size:18px;font-weight:700}
 .cell[aria-pressed=true]{background:linear-gradient(90deg,#fff1d6 var(--done,0%),#ffd14d var(--done,0%))}
@@ -54,8 +64,9 @@ ol{list-style:none;padding:0;margin-block:0 20px;display:grid;grid-template-colu
 li b{display:block;font-size:18px}
 .go{display:flex;flex-wrap:wrap;gap:10px}
 #note{min-height:1.45em;margin-block:14px 0!important;font-size:14px}
-@media(max-width:760px){#scales{grid-template-columns:1fr 1fr}#roots{grid-template-columns:repeat(6,1fr)}.pair{grid-template-columns:1fr}#menu button{min-height:52px;font-size:16px}#tune{left:16px;right:16px;justify-content:flex-end}#tune button{padding:0 12px;font-size:15px;min-height:48px}#tune{gap:6px}#patches{grid-template-columns:1fr 1fr}#examples button{min-height:130px}#hint{bottom:128px}}
-@media(max-width:480px){#tune{flex-wrap:wrap}#menu,#examples{padding-top:134px}#patches b{font-size:18px}#examples button{padding:12px}#hint{bottom:180px}}
+@media(max-width:1100px){#patches{grid-template-columns:repeat(3,1fr)}#hint{bottom:124px}}
+@media(max-width:760px){#scales,#patches,#switches{grid-template-columns:1fr 1fr}#roots{grid-template-columns:repeat(6,1fr)}.pair{grid-template-columns:1fr}#menu button{min-height:52px;font-size:16px}#tune{right:16px}#menu{padding:90px 16px 24px}.tabs{margin:0 0 16px}#menu .tabs button{padding:0 14px}#menu #examples button,#menu #body button{min-height:120px;padding:12px}#menu b{font-size:19px}#menu span{font-size:14px}}
+@media(max-width:480px){#hint{bottom:178px}}
 @media(max-height:560px){ol{display:none}}
 </style></head><body>
 <video id="cam" playsinline muted hidden></video>
@@ -69,7 +80,7 @@ li b{display:block;font-size:18px}
     <li><b>Crea</b>Pizzica in un punto vuoto e tieni fermo, oppure pizzica con due mani e allontanale. L'altezza decide la nota.</li>
     <li><b>Suona</b>Pizzica il centro e muovilo: il suono scivola e vibra con la mano. Gira il polso per il wah. Quando lasci, si posa sulla nota esatta.</li>
     <li><b>Dai forma</b>Gira un capo per la forma d'onda, allungalo per il volume. Porta il filo a sinistra per toglierlo.</li>
-    <li><b>Collega</b>Trascina vicino ai fili filtri, inviluppo, impulso, eco. I moduli vicini formano una catena; il braccio li regola.</li>
+    <li><b>Collega</b>Trascina vicino ai fili filtri, impulso, eco, batteria. I moduli vicini formano una catena; il braccio li regola.</li>
   </ol>
   <div class="go"><button class="main" id="goCam">Accendi la telecamera</button><button id="goMouse">Prova con il mouse</button></div>
   <p id="note" role="status">Le immagini restano sul tuo computer: il riconoscimento avviene nel browser.</p>
@@ -80,30 +91,37 @@ li b{display:block;font-size:18px}
   <button id="run" aria-pressed="true">Ferma</button>
   <button id="round" aria-pressed="true">Giro</button>
   <span id="cells"></span>
-  <button id="mouth" aria-pressed="false" hidden>Bocca</button>
-  <button id="head" aria-pressed="false" hidden>Testa</button>
-  <button id="mute" aria-pressed="false">Silenzia</button>
+  <span class="group"><button id="build" aria-pressed="true">Costruisci</button><button id="play" aria-pressed="false">Suona</button><button id="harp" aria-pressed="false">Arpa</button></span>
+  <button id="rec" aria-pressed="false">Ripeti gesti</button>
   <button id="clear">Togli tutti</button>
-  <button id="stop" data-no-hand>Esci</button>
 </div>
 <div id="menu" hidden>
-  <h2>Scala</h2><div class="tiles" id="scales"></div>
-  <h2>Tonica</h2><div class="tiles" id="roots"></div>
-  <div class="pair">
-    <div><h2>Tempo</h2><div class="tiles trio"><button id="bpmDown">Più lento</button><span id="bpm" role="status">100 BPM</span><button id="bpmUp">Più veloce</button></div></div>
-    <div><h2>Il giro cambia ogni</h2><div class="tiles trio" id="bars"></div></div>
-    <div><h2>Aggancio mentre muovi</h2><div class="tiles trio" id="magnets"></div></div>
-    <div><h2>Ottava</h2><div class="tiles trio" id="octaves"><button id="octDown">Più bassa</button><span id="octave" role="status">A4 al centro</span><button id="octUp">Più alta</button></div></div>
+  <div class="tabs"><button id="tab-examples">Esempi</button><button id="tab-tuning">Scala e tempo</button><button id="tab-body">Viso e audio</button></div>
+  <div id="examples"><div class="tiles" id="patches"></div></div>
+  <div id="tuning">
+    <h2>Scala</h2><div class="tiles" id="scales"></div>
+    <h2>Tonica</h2><div class="tiles" id="roots"></div>
+    <div class="pair">
+      <div><h2>Tempo</h2><div class="tiles trio"><button id="bpmDown">Più lento</button><span id="bpm" role="status">100 BPM</span><button id="bpmUp">Più veloce</button></div></div>
+      <div><h2>Il giro cambia ogni</h2><div class="tiles trio" id="bars"></div></div>
+      <div><h2>Aggancio mentre muovi</h2><div class="tiles trio" id="magnets"></div></div>
+      <div><h2>Ottava</h2><div class="tiles trio" id="octaves"><button id="octDown">Più bassa</button><span id="octave" role="status">A4 al centro</span><button id="octUp">Più alta</button></div></div>
+    </div>
+  </div>
+  <div id="body">
+    <p id="needCamera">I gesti del viso funzionano solo con la telecamera accesa.</p>
+    <div class="tiles" id="switches">
+      <button id="mouth" aria-pressed="false"><b>Bocca</b><span>Aprila e il filtro si apre. Dopo un attimo di bocca chiusa, il suono torna normale</span></button>
+      <button id="head" aria-pressed="false"><b>Testa</b><span>Girala per l'eco, inclinala per piegare le note, alza le sopracciglia per un'ottava in più. Riaccendila per ricalibrare</span></button>
+      <button id="nod" aria-pressed="false"><b>Tempo coi cenni</b><span>Annuisci quattro volte a ritmo e il tempo ti segue</span></button>
+      <button id="mute" aria-pressed="false">Silenzia</button>
+      <button id="stop" data-no-hand>Esci</button>
+    </div>
   </div>
 </div>
-<div id="examples" hidden>
-  <h2>Scegli da dove partire</h2><div class="tiles" id="patches"></div>
-</div>
 <div id="tune" hidden>
-  <button id="build" aria-pressed="true">Costruisci</button>
-  <button id="play" aria-pressed="false">Suona</button>
-  <button id="examplesBtn" aria-expanded="false" aria-controls="examples">Esempi</button>
-  <button id="menuBtn" aria-expanded="false" aria-controls="menu">A cromatica</button>
+  <span id="status" role="status"></span>
+  <button id="menuBtn" aria-expanded="false" aria-controls="menu">Menu</button>
 </div>
 <canvas id="over" aria-hidden="true"></canvas>
 

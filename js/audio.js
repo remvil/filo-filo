@@ -33,6 +33,17 @@ export class Audio {
     this.master.connect(box.dry).connect(limiter);
     this.master.connect(box.f1).connect(box.f2).connect(box.low).connect(box.low2).connect(box.wet).connect(limiter);
     limiter.connect(ctx.destination);
+    // Drums skip the talk box and the echo: the beat stays put whatever the face does.
+    this.drums = new GainNode(ctx, { gain: 0.8 });
+    this.drums.connect(limiter);
+    this.noise = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
+    const hiss = this.noise.getChannelData(0);
+    for (let i = 0; i < hiss.length; i++) hiss[i] = Math.random() * 2 - 1;
+    this.kit = null;              // { kit, level, layers } when the drums are on stage
+    this.kicks = [];
+    this.bend = new ConstantSourceNode(ctx, { offset: 0 });    // cents, from the tilt of the head
+    this.bend.start();
+    this.plucks = 0;
 
     this.echoIn = new GainNode(ctx, { gain: 0.5 });
     // All strings pass here before the echo comes back, so the head can send them to it safely.
@@ -64,6 +75,7 @@ export class Audio {
   setMuted(m) {
     this.muted = m;
     this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02);
+    this.drums.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.02);
   }
 
   // Send a value only when it changed, so automation lists stay short.
@@ -102,11 +114,17 @@ export class Audio {
       const osc = new OscillatorNode(ctx, { type: w.id, frequency: noteToHz(s.note) });
       const gain = new GainNode(ctx, { gain: 0 });
       wobble.connect(osc.detune);
+      this.bend.connect(osc.detune);
       osc.connect(gain).connect(high);
       osc.start(now + 0.01);
       return { osc, gain };
     });
-    const v = { high, low, low2, band, wah, wah2, dry, wet, amp, gate, send, wobble, sway, sweep, oscs, struck: false, hits: [] };
+    // A clear octave above, heard when the eyebrows go up. It skips the filters, to cut through.
+    const shine = { osc: new OscillatorNode(ctx, { frequency: 2 * noteToHz(s.note) }), gain: new GainNode(ctx, { gain: 0 }) };
+    wobble.connect(shine.osc.detune); this.bend.connect(shine.osc.detune);
+    shine.osc.connect(shine.gain).connect(amp);
+    shine.osc.start(now + 0.01);
+    const v = { high, low, low2, band, wah, wah2, dry, wet, amp, gate, send, wobble, sway, sweep, oscs, shine, struck: false, hits: [] };
     this.voices.set(s.id, v);
     return v;
   }
@@ -117,19 +135,19 @@ export class Audio {
     v.amp.gain.cancelScheduledValues(now);
     v.amp.gain.setTargetAtTime(0, now, 0.05);
     v.oscs.forEach(({ osc }) => osc.stop(now + 0.5));
-    v.sweep.stop(now + 0.5);
+    v.sweep.stop(now + 0.5); v.shine.osc.stop(now + 0.5);
     setTimeout(() => {
       this.vibrato.disconnect(v.wobble); this.wave.disconnect(v.sway);
       v.gate.disconnect(); v.send.disconnect();
-      const gains = [v.dry, v.wet, v.amp, v.send, v.wobble, v.sway, ...v.oscs.map(o => o.gain)].map(n => n.gain);
+      const gains = [v.dry, v.wet, v.amp, v.send, v.wobble, v.sway, v.shine.gain, ...v.oscs.map(o => o.gain)].map(n => n.gain);
       const filters = [v.high, v.low, v.low2, v.band, v.wah, v.wah2].flatMap(f => [f.frequency, f.Q]);
-      for (const p of [...gains, ...filters, ...v.oscs.map(o => o.osc.frequency)]) this.last.delete(p);
+      for (const p of [...gains, ...filters, v.shine.osc.frequency, ...v.oscs.map(o => o.osc.frequency)]) this.last.delete(p);
     }, 800);
   }
 
   // Called every frame: make the sound match the stage.
-  // "head" (0..1) adds echo to everything, with or without the echo module.
-  sync(scene, head = 0) {
+  // The head adds echo to everything, bends all pitches up to two semitones, and adds a high octave.
+  sync(scene, { echo: head, bend, shine } = { echo: 0, bend: 0, shine: 0 }) {
     this.scene = scene;
     this.turnRound(scene);
     const all = [...scene.strings, ...scene.leads], seen = new Set();
@@ -141,6 +159,8 @@ export class Audio {
     this.set(this.delay.delayTime, Math.min(1.9, value.echo.ticks / TICKS * beat), 0.1);
     this.set(this.feedback.gain, Math.min(0.86, value.echo.feedback + 0.35 * head), 0.05);
     this.set(this.headSend.gain, 1.3 * head, 0.05);
+    this.set(this.bend.offset, 200 * bend, 0.03);
+    this.kit = scene.modules.find(m => m.id === 'drums').docked ? null : value.drums;
     this.env = value.envelope;
     this.pulse.ticks = value.pulse.ticks; this.pulse.gate = value.pulse.gate;
 
@@ -172,6 +192,8 @@ export class Audio {
         this.set(osc.frequency, noteToHz(s.note), 0.01);
         this.set(gain.gain, Math.max(0, 1 - Math.abs(s.morph - i)) * TRIM[i], 0.02);
       });
+      this.set(v.shine.osc.frequency, 2 * noteToHz(s.note), 0.01);
+      this.set(v.shine.gain.gain, 0.45 * shine, 0.04);
       v.pulsed = on.has('pulse'); v.shaped = on.has('envelope');
       if (struck !== v.struck) {
         v.struck = struck; v.hits = [];
@@ -184,11 +206,12 @@ export class Audio {
     for (const [id, v] of this.voices) if (!seen.has(id)) this.stop(id, v);
   }
 
-  // mouth: { open, wide }, or null to bypass the talk box.
-  speak(mouth) {
+  // mouth: { open, wide }, or null; mix: how much of the talk box is heard.
+  speak(mouth, mix = 1) {
+    if (!mouth) mix = 0;
     const { box } = this;
-    this.set(box.dry.gain, mouth ? 0 : 1, 0.03);
-    this.set(box.wet.gain, mouth ? 0.65 : 0, 0.03);
+    this.set(box.dry.gain, 1 - mix, 0.02);
+    this.set(box.wet.gain, 0.65 * mix, 0.02);
     if (!mouth) return;
     const { open, wide } = mouth, cut = 260 * (9000 / 260) ** open;
     this.set(box.low.frequency, cut, 0.02); this.set(box.low2.frequency, cut, 0.02);
@@ -196,7 +219,68 @@ export class Audio {
     this.set(box.f2.frequency, 750 * 3.2 ** wide, 0.02);
   }
 
+  // ---- harp
+
+  pluck({ note, force, bright, delay }) {
+    if (this.plucks > 28) return;
+    const { ctx } = this, t = ctx.currentTime + delay, f = noteToHz(note), long = 0.5 + 0.5 * (81 - note) / 24;
+    const out = new GainNode(ctx, { gain: 0 }), tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 600 + 7000 * bright ** 2, Q: 2 });
+    const air = new GainNode(ctx, { gain: 0.35 });
+    const oscs = [['triangle', 0, 1], ['sawtooth', 5, 0.4]].map(([type, detune, gain]) => {
+      const osc = new OscillatorNode(ctx, { type, frequency: f, detune });
+      this.bend.connect(osc.detune);
+      osc.connect(new GainNode(ctx, { gain })).connect(tone);
+      osc.start(t); osc.stop(t + long * 5);
+      return osc;
+    });
+    tone.connect(out).connect(this.strings);
+    out.connect(air).connect(this.echoIn);
+    tone.frequency.setTargetAtTime(f * 1.2, t, long * 0.4);
+    out.gain.setTargetAtTime(0.34 * force, t, 0.003);
+    out.gain.setTargetAtTime(0, t + 0.02, long);
+    this.plucks++;
+    oscs[0].onended = () => { this.plucks--; out.disconnect(); air.disconnect(); oscs.forEach(o => this.bend.disconnect(o.detune)); };
+  }
+
+  // ---- drums
+
+  hiss(t, { type, frequency, Q = 1, level, decay }) {
+    const { ctx } = this, src = new AudioBufferSourceNode(ctx, { buffer: this.noise });
+    const f = new BiquadFilterNode(ctx, { type, frequency, Q }), g = new GainNode(ctx, { gain: 0 });
+    src.connect(f).connect(g).connect(this.drums);
+    g.gain.setValueAtTime(level, t); g.gain.setTargetAtTime(0, t + 0.002, decay);
+    src.start(t, Math.random() * 0.5, decay * 8);
+  }
+  thump(t, { from, to, level, decay, type = 'sine', fall = 0.03 }) {
+    const { ctx } = this, osc = new OscillatorNode(ctx, { type, frequency: from }), g = new GainNode(ctx, { gain: 0 });
+    osc.connect(g).connect(this.drums);
+    osc.frequency.setValueAtTime(from, t); osc.frequency.setTargetAtTime(to, t, fall);
+    g.gain.setValueAtTime(level, t); g.gain.setTargetAtTime(0, t + 0.01, decay);
+    osc.start(t); osc.stop(t + decay * 8);
+  }
+  drum(step, t) {
+    const { kit, level, layers } = this.kit;
+    const force = line => ({ X: 1, x: 0.7, o: 0.35 }[line?.[step]] || 0) * level;
+    const k = force(kit.kick), s = layers > 1 && force(kit.snare), r = layers > 1 && force(kit.rim), h = layers > 2 && force(kit.hat);
+    if (k) { this.thump(t, { from: 150, to: 48, level: 0.9 * k, decay: 0.13 }); this.kicks.push(t); }
+    if (s) { this.hiss(t, { type: 'bandpass', frequency: 2100, Q: 0.7, level: 0.55 * s, decay: 0.06 }); this.thump(t, { from: 230, to: 170, level: 0.3 * s, decay: 0.05 }); }
+    if (r) this.thump(t, { from: 1150, to: 1000, level: 0.32 * r, decay: 0.018, type: 'triangle' });
+    if (h) this.hiss(t, { type: 'highpass', frequency: 7500, level: 0.22 * h, decay: 0.022 });
+  }
+  // 1 right on a kick, fading: used to draw the drums.
+  thud() {
+    const now = this.ctx.currentTime;
+    while (this.kicks.length > 1 && this.kicks[1] <= now) this.kicks.shift();
+    return this.kicks[0] <= now ? Math.exp(-(now - this.kicks[0]) / 0.12) : 0;
+  }
+
   // ---- the clock
+
+  // Beats since the clock started.
+  beat(scene) {
+    const c = this.clock;
+    return c.on ? (c.tick - (c.next - this.ctx.currentTime) / (60 / scene.bpm / TICKS)) / TICKS : 0;
+  }
 
   restart() { this.clock.on = false; this.clock.cells = []; }
 
@@ -219,7 +303,7 @@ export class Audio {
 
   schedule() {
     const { clock: c, ctx, scene } = this, now = ctx.currentTime;
-    if (!scene?.running || ctx.state !== 'running' || !(scene.strings.length || scene.leads.length)) { this.restart(); return; }
+    if (!scene?.running || ctx.state !== 'running' || !(scene.strings.length || scene.leads.length || this.kit)) { this.restart(); return; }
     if (!c.on) Object.assign(c, { on: true, tick: 0, index: 0, next: now + 0.05, cells: [] });
     const length = 60 / scene.bpm / TICKS;
     if (c.next < now - 0.2) c.next = now + 0.02;          // the tab was asleep
@@ -229,6 +313,7 @@ export class Audio {
         c.index = 0;                                       // every chord starts from its first string
         if (scene.advance) c.cells.push({ time: c.next, cell: (scene.cell + 1) % 4 });
       }
+      if (this.kit && c.tick % 3 === 0) this.drum(c.tick / 3 % 16, c.next);
       const { ids, ticks, gate } = this.pulse;
       if (ids.length && c.tick % ticks === 0) this.strike(ids[c.index++ % ids.length], c.next, ticks * length * gate);
       if (c.tick % TICKS === 0) {                          // an envelope without a pulse beats the quarters

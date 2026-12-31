@@ -1,7 +1,7 @@
 // Camera -> hands and face, with MediaPipe (globals Hands and FaceMesh).
 // Output is in stage pixels, already mirrored like the picture on screen.
 
-import { handPose, turnBetween, fingersOpen, mouthShape, headTurn, headAmount } from './body.js';
+import { handPose, turnBetween, fingersOpen, mouthShape, headPose, headGesture } from './body.js';
 
 const PINCH_ON = 0.30, PINCH_OFF = 0.46;   // thumb-index gap over palm size
 const KEEP_MS = 280;                        // survive short tracking dropouts
@@ -20,6 +20,8 @@ class OneEuro {
 // Inner edge of the lips, in order around the mouth.
 const LIPS = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
 
+const STILL_HEAD = { echo: 0, bend: 0, shine: 0 };
+
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Tracker {
@@ -32,7 +34,8 @@ export class Tracker {
     this.mouth = null;             // { open, wide } while a face is seen
     this.watchMouth = false;       // read the face more often
     this.watchHead = false;
-    this.head = 0;                 // how far the head is turned, 0..1
+    this.pose = null;              // raw head pose, for nodding
+    this.head = { ...STILL_HEAD };   // echo, bend, shine
     this.restHead();
     this.running = false;
     this.nextId = 1;
@@ -79,7 +82,7 @@ export class Tracker {
     this.running = false;
     this.stream?.getTracks().forEach(t => t.stop());
     this.video.srcObject = null;
-    this.tracks = []; this.face = this.mouth = null; this.head = 0;
+    this.tracks = []; this.face = this.mouth = null; this.head = { ...STILL_HEAD }; this.pose = null;
     this.restHead();
   }
 
@@ -135,22 +138,30 @@ export class Tracker {
     const spread = fingersOpen(f.pts);
     t.spread = t.spread === undefined ? spread : t.spread + (spread - t.spread) * k;
     t.pts = f.pts;
+    t.tipX ??= new OneEuro(); t.tipY ??= new OneEuro();
+    t.tip = { x: t.tipX.next(f.pts[8].x, dt), y: t.tipY.next(f.pts[8].y, dt) };   // for the harp
     t.ratio = f.ratio;
     t.down = f.ratio < (t.down ? PINCH_OFF : PINCH_ON);
   }
 
   onFace(points) {
-    if (!points) { if (++this.faceMiss > 4) { this.face = this.mouth = null; this.head = 0; } return; }
+    if (!points) { if (++this.faceMiss > 4) { this.face = this.mouth = this.pose = null; this.head = { ...STILL_HEAD }; } return; }
     this.faceMiss = 0;
     const p = i => this.toStage(points[i]), top = p(10), chin = p(152);
-    const pick = Object.fromEntries([10, 13, 14, 33, 78, 152, 263, 308].map(i => [i, p(i)]));
+    const pick = Object.fromEntries([10, 13, 14, 33, 78, 105, 152, 159, 263, 308, 334, 386].map(i => [i, p(i)]));
     const now = mouthShape(pick), was = this.mouth || now;
     this.mouth = { open: was.open + (now.open - was.open) * 0.6, wide: was.wide + (now.wide - was.wide) * 0.4 };
-    const turn = headTurn(pick);
+    const pose = this.pose = headPose(pick);
     if (this.rest === null) {
-      this.restSamples.push(turn);
-      if (this.restSamples.length >= 12) this.rest = this.restSamples.sort((a, b) => a - b)[6];
-    } else this.head += (headAmount(turn, this.rest) - this.head) * 0.35;
-    this.face = { x: (top.x + chin.x) / 2, y: (top.y + chin.y) / 2, r: gap(top, chin) * 0.66, lips: LIPS.map(p) };
+      this.restSamples.push(pose);
+      if (this.restSamples.length >= 12) {
+        const middle = key => this.restSamples.map(q => q[key]).sort((a, b) => a - b)[6];
+        this.rest = { turn: middle('turn'), tilt: middle('tilt'), brow: middle('brow') };
+      }
+    } else {
+      const now = headGesture(pose, this.rest);
+      for (const key in now) this.head[key] += (now[key] - this.head[key]) * 0.35;
+    }
+    this.face = { x: (top.x + chin.x) / 2, y: (top.y + chin.y) / 2, r: gap(top, chin) * 0.66, lips: LIPS.map(p), tilt: pose.tilt };
   }
 }

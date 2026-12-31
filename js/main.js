@@ -5,15 +5,17 @@ import { Painter } from './draw.js';
 import { color as colorOf } from './waves.js';
 import { HandUI } from './hand-ui.js';
 import { setupMenu } from './menu.js';
+import { MouthGate, NodTempo } from './body.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage'), video = $('cam');
 const scene = new Scene(), painter = new Painter(canvas), top = new Painter($('over'));
-const handUI = new HandUI();
+const handUI = new HandUI(), mouthGate = new MouthGate();
 const tracker = new Tracker(video, () => ({ w: scene.w, h: scene.h }));
 const still = matchMedia('(prefers-reduced-motion:reduce)');
+const MODES = ['build', 'play', 'harp'];
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
-let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, wahSeen = false, phase = 0, last = 0;
+let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, wahSeen = false, phase = 0, last = 0;
 
 function fit() {
   const bar = $('bar').offsetHeight;
@@ -29,8 +31,9 @@ function ensureAudio() {
 function show(on) {
   playing = on;
   $('start').hidden = on; $('bar').hidden = !on; $('hint').hidden = !on; $('tune').hidden = !on;
-  $('mouth').hidden = $('head').hidden = !cameraOn;
-  if (on && cameraOn) setHead(true);
+  for (const id of ['mouth', 'head', 'nod']) $(id).disabled = !cameraOn;
+  $('needCamera').hidden = cameraOn;
+  if (on && cameraOn) { setHead(true); setMouth(true); }
   fit();
   if (on && !scene.strings.length) menu.examples();
 }
@@ -66,7 +69,7 @@ $('goCam').onclick = async () => {
 };
 
 function leave() {
-  tracker.stop(); cameraOn = false; setMouth(false); setHead(false); audio?.speak(null);
+  tracker.stop(); cameraOn = false; setMouth(false); setHead(false); setNods(false); audio?.speak(null);
   scene.clear(); audio?.sync(scene); menu.close();
   video.hidden = $('tint').hidden = true;
   show(false);
@@ -77,8 +80,14 @@ function setMouth(on) {
   $('mouth').setAttribute('aria-pressed', on);
 }
 $('mouth').onclick = () => setMouth(!mouthOn);
+function setNods(on) {
+  nods = on ? new NodTempo() : null;
+  tracker.watchHead = headOn || on;
+  $('nod').setAttribute('aria-pressed', on);
+}
+$('nod').onclick = () => setNods(!nods);
 function setHead(on) {
-  headOn = tracker.watchHead = on;
+  headOn = on; tracker.watchHead = on || !!nods;
   if (on) tracker.restHead();         // wherever you are looking now is "straight ahead"
   $('head').setAttribute('aria-pressed', on);
 }
@@ -88,12 +97,14 @@ $('clear').onclick = () => {
   else { scene.undoClear(); setMode(scene.mode); menu.paint(); }
 };
 
+$('rec').onclick = () => { scene.recording = !scene.recording; };
+
 // Transport: the clock, the round, and the four chords.
 $('run').onclick = () => { scene.running = !scene.running; audio.restart(); };
 $('round').onclick = () => { scene.advance = !scene.advance; audio.restart(); };
 const cells = Array.from({ length: CELLS }, (_, i) => {
   const b = document.createElement('button');
-  b.id = `cell-${i + 1}`; b.className = 'cell'; b.textContent = i + 1;
+  b.id = `cell-${i + 1}`; b.className = 'cell'; b.dataset.hold = 380; b.textContent = i + 1;
   b.setAttribute('aria-label', `Accordo ${i + 1}`);
   // Choosing a chord stops the round there, so its notes can be changed.
   b.onclick = () => { scene.advance = false; scene.setCell(i); };
@@ -106,6 +117,7 @@ function paintTransport() {
   const label = scene.running ? 'Ferma' : 'Vai';
   if ($('run').textContent !== label) $('run').textContent = label;
   put($('round'), 'aria-pressed', scene.advance);
+  put($('rec'), 'aria-pressed', scene.recording);
   const done = scene.advance && scene.running ? Math.round(audio.progress(scene) * 50) * 2 : 0;
   cells.forEach((b, i) => {
     put(b, 'aria-pressed', i === scene.cell);
@@ -119,11 +131,9 @@ $('mute').onclick = () => {
 };
 function setMode(mode) {
   scene.setMode(mode);
-  $('build').setAttribute('aria-pressed', mode === 'build');
-  $('play').setAttribute('aria-pressed', mode === 'play');
+  for (const id of MODES) $(id).setAttribute('aria-pressed', mode === id);
 }
-$('build').onclick = () => setMode('build');
-$('play').onclick = () => setMode('play');
+for (const id of MODES) $(id).onclick = () => setMode(id);
 
 // The mouse (or a finger) acts as one more pinching hand.
 const place = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.over = true; };
@@ -134,16 +144,24 @@ canvas.onpointerup = canvas.onpointercancel = e => { place(e); mouse.down = fals
 canvas.addEventListener('wheel', e => { e.preventDefault(); mouse.turn += e.deltaY / 400; }, { passive: false });
 canvas.onpointerleave = () => { if (!mouse.down) mouse.over = false; };
 
+const t0Harp = () => scene.beamHits.size > 6;   // by now the player knows how the harp works
 function hint() {
   if (document.body.dataset.panel) return '';
   const hands = tracker.tracks;
-  if (mouthOn && !tracker.mouth) return 'Fatti inquadrare il viso per usare la bocca';
   if (scene.mode === 'play') {
     if (scene.leads.some(l => l.by)) return wahSeen ? '' : `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre suoni: si muove il filtro`;
     if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
     return `${cameraOn ? 'Pizzica' : 'Premi e trascina'}: in alto e in basso la nota, ai lati il timbro`;
   }
+  if (scene.mode === 'harp') {
+    if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
+    return t0Harp() ? '' : `Passa ${cameraOn ? 'gli indici' : 'il mouse'} attraverso i raggi: in alto il suono è più brillante`;
+  }
   const holds = [...scene.holds.values()];
+  if (scene.recording && scene.running) {
+    if (holds.some(h => h.rec)) return 'Sto registrando il gesto: lascia, e si ripeterà a tempo';
+    if (!holds.length) return 'Gira un braccio o il polso su un filo: il gesto si ripeterà. Per fermarlo, riprendilo';
+  }
   const module = holds.find(h => 'slot' in h.item);
   if (module) return module.part === 'arm' ? module.item.hint : 'Avvicina il modulo a un filo; i moduli vicini si collegano tra loro';
   const inHand = holds.find(h => h.part === 'mid');
@@ -172,18 +190,20 @@ function paintStage(t) {
   const { strings, leads, modules, mode } = scene, build = mode === 'build', lit = new Map();
   for (const s of strings) lit.set(s.target, colorOf(s.morph, .75));
   for (const l of leads) if (l.by) lit.set(l.target, colorOf(l.morph));
-  painter.staff(scene, lit);
+  if (mode === 'harp') painter.beams(scene, t);
+  else painter.staff(scene, lit);
 
   const heldString = [...scene.holds.values()].find(h => h.part === 'mid' && !('slot' in h.item));
   if (build) painter.tray(scene, heldString && heldString.item.x < TRAY * .8);
-  else painter.g.globalAlpha = .55;
+  else painter.g.globalAlpha = mode === 'harp' ? .4 : .55;
 
   const hover = build && [...tracker.tracks.filter(h => !h.down), ...(mouse.over && !mouse.down ? [mouse] : [])].map(p => scene.pick(p));
   const isHot = item => build && hover.some(h => h?.item === item);
   const face = tracker.face, count = new Map();
   if (face) painter.face(face);
-  if (face && headOn) painter.echoes(face, tracker.head);
-  if (face && mouthOn && tracker.mouth) painter.lips(face, tracker.mouth, phase);
+  if (face && headOn) painter.headSigns(face, tracker.head, phase);
+  if (face && nods) painter.nodded(face, t - nods.beat);
+  if (face && mix && tracker.mouth) painter.lips(face, tracker.mouth, mix);
   for (const s of [...strings, ...leads]) {
     const glow = audio.glow(s.id), { first, modules: chain, wires } = scene.routeOf(s);
     for (const [a, b] of wires) painter.wire(a, b);
@@ -195,8 +215,9 @@ function paintStage(t) {
   if (face && count.size) painter.cable([...count.keys()].at(-1), face, phase, '#63c7b8');
   const wave = modules.find(m => m.id === 'wave');
   const sway = count.has(wave) && scene.running ? audio.waveValue() * Painter.swayShare(wave.values(wave.a, wave.b).cents) : null;
-  for (const s of strings) painter.string(scene, s, phase + s.id * .3, { held: scene.heldParts(s), glow: audio.glow(s.id), hot: isHot(s) });
-  for (const m of modules) if (build || !m.docked) painter.module(scene, m, { held: scene.heldParts(m), hot: isHot(m), links: count.get(m),
+  for (const s of strings) painter.string(scene, s, phase + s.id * .3, { held: scene.heldParts(s), glow: audio.glow(s.id), hot: isHot(s), loop: scene.loopPhase(s) });
+  for (const m of modules) if (build || !m.docked) painter.module(scene, m, { held: scene.heldParts(m), hot: isHot(m), links: m.solo ? 1 : count.get(m),
+    loop: scene.loopPhase(m), thud: m.solo && !m.docked && scene.running ? audio.thud() : 0,
     sway: count.has(m) && /pass$/.test(m.id) ? sway : null });
   painter.g.globalAlpha = 1;
   for (const l of leads) painter.lead(scene, l, phase, t);
@@ -210,10 +231,15 @@ function frame() {
   painter.begin(scene.w, scene.h); top.begin(scene.w, scene.h);
   if (playing) {
     const hands = tracker.tracks;
-    const free = handUI.update(hands.map(({ id, x, y, down, turn, spread }) => ({ id, x, y, down, turn, spread })), id => scene.busy(id), t);
-    scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn }], t);
-    audio.sync(scene, headOn ? tracker.head : 0);
-    audio.speak(mouthOn ? tracker.mouth : null);   // no face in view: leave the sound alone
+    const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), t);
+    scene.beat = audio.beat(scene);
+    scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }], t);
+    audio.sync(scene, headOn ? tracker.head : undefined);
+    for (const p of scene.plucked.splice(0)) audio.pluck(p);
+    mix = mouthGate.next(mouthOn ? tracker.mouth : null, t, dt);
+    audio.speak(tracker.mouth, mix);
+    const bpm = nods && tracker.pose && nods.next(tracker.pose.nod, t);
+    if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; menu.paint(); }
     paintStage(t);
     paintTransport();
     wahSeen ||= [...scene.strings, ...scene.leads].some(s => scene.tone(s) < .8);

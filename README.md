@@ -17,7 +17,13 @@ Il video non lascia il computer: mani e viso sono riconosciuti nel browser.
 | Porta un filo a sinistra | Lo toglie |
 | Trascina un modulo vicino ai fili | Filtri, inviluppo, onda, vibrato, impulso, eco |
 | Gira la testa, da un lato o dall'altro | Aumenta l'eco |
-| Pulsante «Bocca» | La bocca apre il filtro, come un talk box |
+| Inclina la testa verso una spalla | Piega tutte le note, fino a due semitoni |
+| Alza le sopracciglia | Aggiunge un'ottava sopra |
+| Annuisci quattro volte a ritmo | Cambia il tempo (si accende dal menu) |
+| «Ripeti gesti», poi muovi un braccio o il polso | Il movimento si ripete a tempo; riprendilo per fermarlo |
+| «Arpa», poi passa gli indici tra i raggi | Pizzica le note della scala |
+| Pizzica un pulsante e tieni mezzo secondo | Lo preme; un passaggio veloce non fa nulla |
+| Apri la bocca | Apre il filtro, come un talk box |
 
 ## Sviluppo
 

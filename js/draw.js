@@ -80,26 +80,73 @@ export class Painter {
   // ---- output
 
   // Lips that sing: drawn only while the talk box is on.
-  lips(f, mouth, phase) {
+  lips(f, mouth, mix) {
     const g = this.g, col = color(3 - 3 * mouth.open);
+    g.save(); g.globalAlpha = mix;
     g.beginPath(); f.lips.forEach(p => g.lineTo(p.x, p.y)); g.closePath();
-    g.fillStyle = col; g.globalAlpha = .35 + .5 * mouth.open; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = col; g.globalAlpha = mix * (.35 + .5 * mouth.open); g.fill(); g.globalAlpha = mix;
     g.strokeStyle = col; g.lineWidth = 5; g.stroke();
     const at = -Math.PI / 2;
     g.beginPath(); g.arc(f.x, f.y, f.r, at - Math.PI * mouth.open, at + Math.PI * mouth.open);
     g.strokeStyle = col; g.lineWidth = 7; g.stroke();
+    g.restore();
   }
 
-  // Echoes of the face, one inside the other, as the head turns.
-  echoes(f, amount) {
+  // What the head is doing: rings for echo, a slanted mark for the bend, rays for the high octave.
+  headSigns(f, { echo, bend, shine }, phase) {
     const g = this.g;
     for (let i = 1; i <= 4; i++) {
-      const seen = Math.min(1, Math.max(0, amount * 4 - i + 1));
+      const seen = Math.min(1, Math.max(0, echo * 4 - i + 1));
       if (!seen) break;
       g.globalAlpha = seen * (1 - i * .17);
       this.disc(f.x, f.y, f.r + i * 20, null, TEAL, 5);
     }
+    if (Math.abs(bend) > .02) {
+      const up = -Math.PI / 2, to = up + bend * .9, r = f.r + 10;
+      g.globalAlpha = 1;
+      g.beginPath(); g.arc(f.x, f.y, r, Math.min(up, to), Math.max(up, to)); g.strokeStyle = '#ffd14d'; g.lineWidth = 9; g.stroke();
+      const semis = (bend * 2).toFixed(1).replace('.', ',').replace('-', '−');
+      this.text(`${bend > 0 ? '+' : ''}${semis}`, f.x + Math.cos(to) * (r + 34), f.y + Math.sin(to) * (r + 34), 22, '#ffd14d');
+    }
+    if (shine > .02) {
+      g.globalAlpha = shine;
+      for (let i = -3; i <= 3; i++) {
+        const at = -Math.PI / 2 + i * .2, from = f.r + 14, to = from + 18 + 16 * shine * (1 + Math.sin(phase * 14 + i * 2));
+        this.line({ x: f.x + Math.cos(at) * from, y: f.y + Math.sin(at) * from }, { x: f.x + Math.cos(at) * to, y: f.y + Math.sin(at) * to }, CREAM, 5);
+      }
+    }
     g.globalAlpha = 1;
+  }
+
+  nodded(f, ago) {
+    if (ago > 350) return;
+    this.g.globalAlpha = 1 - ago / 350;
+    this.disc(f.x, f.y, f.r + 4 + ago * .08, null, '#ff5a36', 8);
+    this.g.globalAlpha = 1;
+  }
+
+  // ---- harp
+
+  beams(scene, now) {
+    const g = this.g, top = scene.beamTop, bottom = scene.beamBottom, all = scene.beams(), tight = scene.w / all.length < 44;
+    for (const { note, x } of all) {
+      const ago = now - (scene.beamHits.get(note) ?? -1e9), hit = Math.exp(-Math.max(0, ago) / 420), root = ((note % 12) + 12) % 12 === scene.root;
+      const amp = ago < 2600 ? 15 * hit * Math.sin(ago * .075) : 0, col = color(3 * (note - scene.low) / (scene.high - scene.low));
+      const stroke = lw => { g.beginPath(); g.moveTo(x, top); g.quadraticCurveTo(x + amp * 2, (top + bottom) / 2, x, bottom); g.lineWidth = lw; g.stroke(); };
+      g.strokeStyle = col;
+      g.globalAlpha = .14 + .3 * hit; stroke(16);
+      g.globalAlpha = .6 + .4 * hit; stroke(root ? 5 : 3);
+      g.globalAlpha = 1;
+      if (!tight || !noteName(note).includes('♯')) this.text(noteName(note), x, bottom + 16, hit > .3 || root ? 17 : 14, hit > .3 ? col : CREAM, 'center', root ? 700 : 500);
+    }
+  }
+
+  // A dot going round: this gesture repeats, and here is where it is.
+  repeat(x, y, r, phase) {
+    if (phase === null) return;
+    const at = phase * 2 * Math.PI - Math.PI / 2;
+    this.disc(x, y, r, null, '#ff5a3688', 3);
+    this.disc(x + Math.cos(at) * r, y + Math.sin(at) * r, 6, '#ff5a36', CREAM, 2);
   }
 
   face(f) {
@@ -135,7 +182,7 @@ export class Painter {
 
   // ---- strings
 
-  string(scene, s, phase, { held = [], glow = 1, hot = false, label = 1 } = {}) {
+  string(scene, s, phase, { held = [], glow = 1, hot = false, label = 1, loop = null } = {}) {
     const [a, b] = scene.ends(s), closing = scene.closing(s), col = color(s.morph, closing ? .4 : 1);
     const cycles = Math.max(1.5, s.half / 38 * 2 ** ((s.note - scene.centre) / 24));
     const amp = (8 + 20 * scene.level(s)) * (.12 + .88 * glow), mid = held.includes('mid');
@@ -145,6 +192,7 @@ export class Painter {
     [a, b].forEach((p, i) => this.disc(p.x, p.y, held.includes(i) ? 16 : 11, held.includes(i) ? CREAM : col, DARK));
     this.disc(s.x, s.y, mid ? 24 : 18, mid ? CREAM : col, hot ? CREAM : DARK, 4);
     this.disc(s.x, s.y, 5, DARK);
+    this.repeat(s.x, s.y, 38, loop);
     const tone = scene.tone(s);
     if (tone < .995) {                            // the wrist filter: a ring that empties as it closes
       const g = this.g, r = mid ? 33 : 27, at = -Math.PI / 2;
@@ -204,15 +252,16 @@ export class Painter {
     if (id === 'lowpass') { g.moveTo(x - r, y - r * .3); g.lineTo(x, y - r * .3); g.quadraticCurveTo(x + r * .3, y - r, x + r * .45, y); g.lineTo(x + r * .8, y + r * .7); }
     if (id === 'vibrato') for (let k = 0; k <= 30; k++) g.lineTo(x + (k / 15 - 1) * r, y + Math.sin(k / 30 * 6.28 * 2) * r * .45);
     if (id === 'pulse') for (const [u, h] of [[-.8, .5], [-.27, .9], [.27, .5], [.8, .9]]) { g.moveTo(x + u * r, y + r * .6); g.lineTo(x + u * r, y + r * (.6 - h * 1.3)); }
+    if (id === 'drums') { g.ellipse(x, y - r * .35, r * .9, r * .38, 0, 0, 7); g.moveTo(x - r * .9, y - r * .35); g.lineTo(x - r * .9, y + r * .45); g.ellipse(x, y + r * .45, r * .9, r * .38, 0, Math.PI, 0, true); g.lineTo(x + r * .9, y - r * .35); }
     if (id === 'echo') for (const k of [.35, .75, 1.15]) { g.moveTo(x - r * .6 + Math.cos(-.8) * r * k, y + Math.sin(-.8) * r * k); g.arc(x - r * .6, y, r * k, -.8, .8); }
     g.strokeStyle = DARK; g.lineWidth = 3.5; g.stroke();
   }
 
   // "sway" is how far a wave is moving this filter now, as a share of its arm's turn.
-  module(scene, m, { held = [], hot = false, links = 0, sway = null }) {
+  module(scene, m, { held = [], hot = false, links = 0, sway = null, loop = null, thud = 0 }) {
     const g = this.g, on = held.length > 0, r = m.docked ? Math.min(28, scene.slotGap * .33) : BODY;
     if (!m.docked) {
-      if (on) {                                   // what it can reach, while it is moved
+      if (on && !m.solo) {                        // what it can reach, while it is moved
         g.setLineDash([4, 14]); this.disc(m.x, m.y, scene.reach, TEAL + '14', TEAL + '99', 2.5); g.setLineDash([]);
       }
       const tip = scene.armTip(m), start = ARC_START;
@@ -225,12 +274,14 @@ export class Painter {
       }
       this.disc(tip.x, tip.y, held.includes('arm') ? 16 : 12, held.includes('arm') ? CREAM : TEAL, DARK);
     }
+    if (thud > .03) { g.globalAlpha = thud; this.disc(m.x, m.y, BODY + 12 + 16 * (1 - thud), null, '#ffd14d', 7); g.globalAlpha = 1; }
+    this.repeat(m.x, m.y, BODY + 18, loop);
     this.disc(m.x, m.y, r, held.includes('mid') ? CREAM : TEAL, hot ? CREAM : DARK, 4);
     this.symbol(m.id, m.x, m.y, r * .5);
     if (m.docked) return this.text(m.name, m.x, m.y + r + 11, 13, CREAM, 'center', 500);
     const v = m.label(m.values(m.a, m.b));
     this.text(on || hot ? `${m.name}, ${v}` : m.name, m.x, m.y + BODY + 27, 16, links || on ? CREAM : '#d9b8a4');
-    if (on && !links) this.text('Avvicinalo a un filo o a un altro modulo', m.x, m.y + BODY + 48, 15, CREAM, 'center', 500);
+    if (on && !links && !m.solo) this.text('Avvicinalo a un filo o a un altro modulo', m.x, m.y + BODY + 48, 15, CREAM, 'center', 500);
   }
 
   tray(scene, dropping) {

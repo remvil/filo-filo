@@ -4,7 +4,7 @@
 // Height is pitch, the same for everything on stage. While a string is held its pitch
 // follows the hand; when it is let go it settles on the closest note of the scale.
 import { noteToHz } from './waves.js';
-import { SCALES, MAGNETS, attract, nearest } from './scales.js';
+import { SCALES, MAGNETS, attract, nearest, inScale } from './scales.js';
 import { CHAIN_SPOTS } from './templates.js';
 import { MODULES, ARC, ARC_START, BODY, ARM_MIN, ARM_MAX } from './modules.js';
 
@@ -13,6 +13,8 @@ export const TURN = Math.PI / 3; // rotation from one waveform to the next
 export const MAX_STRINGS = 8;
 export const HOLD_MS = 420;      // pinch and keep still this long: a string is born
 export const TRAY = 128;         // width of the module tray, on the left
+// What a repeated gesture replays, by the part that was moved.
+const LOOPED = { arm: ['a', 'b'], wrist: ['twist', 'spread'], end: ['morph', 'half'] };
 const FREE_TURN = 0.22;          // radians the wrist may turn before the filter moves
 const FULL_TURN = 1.25;          // from fully open to fully closed
 export const CELLS = 4;          // chords in the round
@@ -47,7 +49,12 @@ export class Scene {
     this.strings = [];
     this.leads = [];             // theremin voices, alive while a hand pinches
     this.modules = MODULES.map((m, i) => ({ ...m, slot: i, docked: true, x: 0, y: 0 }));
-    this.mode = 'build';         // or 'play'
+    this.mode = 'build';         // or 'play' (theremin) or 'harp'
+    this.plucked = [];           // harp strings just touched, for the sound engine to collect
+    this.fingers = new Map();    // pointer id -> where its fingertip was
+    this.beamHits = new Map();   // note -> time it was last plucked
+    this.recording = false;      // gestures repeat in time when let go
+    this.beat = 0;               // where the clock is, set by the page before each update
     this.draft = null;           // a string being pulled out between two points
     this.pending = new Map();    // pinches on empty space, waiting to become a string
     this.holds = new Map();      // pointer id -> { item, part, dx, dy, log }
@@ -132,7 +139,7 @@ export class Scene {
 
   // The closest module takes the string; modules near that one join in, one after the other.
   routeOf(s) {
-    const out = this.modules.filter(m => !m.docked);
+    const out = this.modules.filter(m => !m.docked && !m.solo);
     let first = null, best = this.reach;
     for (const m of out) { const d = this.gap(m, s); if (d < best) { best = d; first = m; } }
     if (!first) return { first: null, modules: [], wires: [] };
@@ -152,7 +159,7 @@ export class Scene {
 
   // What a pinch at this point would grab: part 0/1 = ends, 'arm', or 'mid' = centre.
   pick(p, radius = this.radius(p)) {
-    if (this.mode === 'play') return null;
+    if (this.mode !== 'build') return null;
     let best = null;
     const test = (item, part, q, extra = 0) => {
       const d = dist(p, q) - extra;
@@ -190,12 +197,15 @@ export class Scene {
       this.updatePending(live);
     }
     for (const [id, hold] of this.holds) this.drag(hold, live.get(id));
+    if (this.running) this.playLoops();
+    if (this.mode === 'harp') this.updateHarp(pointers, dt);
     this.updateLeads(live);
     this.ease(dt);
     this.wasDown = new Map(pointers.map(p => [p.id, p.down]));
   }
 
   press(p) {
+    if (this.mode === 'harp') return;
     if (this.mode === 'play') return this.startLead(p);
     const hit = this.pick(p);
     if (hit) {
@@ -208,6 +218,7 @@ export class Scene {
   }
 
   hold(p, item, part, dx = 0, dy = 0) {
+    if (item.loops) delete item.loops[this.loopKey(item, part)];   // taking it back by hand stops the repeat
     this.holds.set(p.id, { item, part, dx, dy, log: [], turn: p.turn || 0, twist: item.twist || 0 });
   }
 
@@ -305,6 +316,10 @@ export class Scene {
     }
     hold.log.push({ t: this.now, raw, x: item.x, half: item.half, angle: item.angle, morph: item.morph, twist: item.twist, spread: item.spread, a: item.a, b: item.b });
     if (hold.log.length > 90) hold.log.shift();
+    const key = this.loopKey(item, part);
+    if (this.recording && this.running && key) {
+      (hold.rec ||= []).push({ beat: this.beat, t: this.now, v: LOOPED[key].map(f => item[f]) });
+    }
   }
 
   // The note that was meant: the middle of a vibrato, or the last place reached by a slide.
@@ -324,6 +339,7 @@ export class Scene {
 
   letGo(hold, id) {
     const { item, part, log } = hold;
+    if (hold.rec) this.keepLoop(item, this.loopKey(item, part), hold.rec.filter(e => id === 'mouse' || e.t <= this.now - OPENING_MS));
     if (log.length) {
       const { end, raw } = this.meant(log, id);
       if (part === 'mid') { item.x = end.x; if (!('slot' in item)) { item.target = this.exact(raw); item.twist = end.twist; item.spread = end.spread; } }
@@ -331,8 +347,87 @@ export class Scene {
       else { item.half = end.half; item.angle = end.angle; item.morph = end.morph; }
     }
     if ('slot' in item) {
-      if (item.x < TRAY) item.docked = true;
+      if (item.x < TRAY) { item.docked = true; item.loops = null; }
     } else if ((this.closing(item) || item.x < TRAY * 0.8) && !this.heldParts(item).length) this.remove(item);
+  }
+
+  // ---- gestures that repeat
+
+  loopKey(item, part) { return part === 'arm' ? 'arm' : 'slot' in item ? null : part === 'mid' ? 'wrist' : 'end'; }
+
+  // Keep a movement and round its length to 1, 2, 4, 8 or 16 beats.
+  keepLoop(item, key, rec) {
+    if (rec.length < 6) return;
+    const start = rec[0].beat, long = rec.at(-1).beat - start;
+    const moved = LOOPED[key].some((_, i) => Math.max(...rec.map(e => e.v[i])) - Math.min(...rec.map(e => e.v[i])) > 0.06);
+    if (long < 0.6 || !moved) return;
+    const length = [1, 2, 4, 8, 16].find(n => long <= n * 1.15) || 16;
+    const points = rec.map(e => ({ at: e.beat - start, v: e.v })).filter(p => p.at <= length);
+    (item.loops ||= {})[key] = { start, length, points };
+  }
+
+  playLoops() {
+    for (const item of [...this.strings, ...this.modules]) {
+      for (const key in item.loops || {}) {
+        const { start, length, points } = item.loops[key];
+        const at = (((this.beat - start) % length) + length) % length, last = points.at(-1);
+        // Before starting over, slide back to the first value: no jump at the seam.
+        const seam = Math.min(last.at, length * 0.88);
+        let v;
+        if (at >= seam) {
+          const k = (at - seam) / (length - seam), from = points.findLast(p => p.at <= seam) || points[0];
+          v = from.v.map((x, i) => x + (points[0].v[i] - x) * k);
+        } else {
+          let i = points.findIndex(p => p.at > at);
+          if (i < 1) i = 1;
+          const a = points[i - 1], b = points[i], k = clamp((at - a.at) / (b.at - a.at || 1), 0, 1);
+          v = a.v.map((x, j) => x + (b.v[j] - x) * k);
+        }
+        LOOPED[key].forEach((f, i) => { item[f] = v[i]; });
+        if (key === 'end') item.angle = item.baseAngle + item.morph * TURN;
+      }
+    }
+  }
+
+  // 0..1 along the repeat, or null: used to draw it.
+  loopPhase(item) {
+    const loop = Object.values(item.loops || {})[0];
+    return loop ? ((((this.beat - loop.start) % loop.length) + loop.length) % loop.length) / loop.length : null;
+  }
+
+  // ---- harp: one upright beam per note of the scale, plucked by passing a fingertip through
+
+  beams() {
+    const notes = [];
+    for (let n = this.low; n <= this.high; n++) if (inScale(n, this.scale, this.root)) notes.push(n);
+    const from = this.w * 0.08, to = this.w * 0.92;
+    return notes.map((note, i) => ({ note, x: from + (to - from) * (notes.length > 1 ? i / (notes.length - 1) : 0.5) }));
+  }
+  get beamTop() { return this.yOf(this.high) - 8; }
+  get beamBottom() { return this.yOf(this.low) + 8; }
+
+  updateHarp(pointers, dt) {
+    const beams = this.beams(), next = new Map();
+    for (const p of pointers) {
+      const tip = p.tip;
+      if (!tip) continue;
+      const was = this.fingers.get(p.id);
+      // The followed point lags by a few pixels, so a finger resting on a beam does not trill.
+      let x = was ? was.x : tip.x;
+      if (tip.x > x + 7) x = tip.x - 7; else if (tip.x < x - 7) x = tip.x + 7;
+      next.set(p.id, { x });
+      if (!was || x === was.x || tip.y < this.beamTop || tip.y > this.beamBottom) continue;
+      const speed = Math.abs(x - was.x) / Math.max(dt, 0.008) / this.w;
+      const crossed = beams.filter(b => (was.x < b.x && x >= b.x) || (was.x > b.x && x <= b.x));
+      if (x < was.x) crossed.reverse();
+      crossed.slice(0, 8).forEach((b, i) => {
+        if (this.now - (this.beamHits.get(b.note) ?? -1e9) < 90) return;
+        this.beamHits.set(b.note, this.now);
+        const height = 1 - (tip.y - this.beamTop) / (this.beamBottom - this.beamTop);
+        this.plucked.push({ note: b.note, force: clamp(0.35 + speed * 0.5, 0.35, 1), bright: clamp(height, 0, 1), delay: i * 0.018 });
+      });
+    }
+    this.fingers = next;
   }
 
   // Whatever is not in a hand glides to its exact place.
@@ -388,7 +483,7 @@ export class Scene {
   setMode(mode) {
     if (mode === this.mode) return;
     this.mode = mode;
-    this.holds.clear(); this.pending.clear(); this.draft = null;
+    this.holds.clear(); this.pending.clear(); this.draft = null; this.fingers.clear();
     for (const l of this.leads) if (l.by) { l.by = null; l.gone = this.now; }
     for (const m of this.modules) if (m.x < TRAY) m.docked = true;
   }
@@ -415,11 +510,11 @@ export class Scene {
   clear() {
     if (this.strings.length) {
       this.saved = { tuning: { scale: this.scale, root: this.root, octave: this.octave, bpm: this.bpm, bars: this.bars, mode: this.mode },
-        strings: this.strings.map(s => ({ ...s, notes: [...s.notes] })), modules: this.modules.map(({ x, y, a, b, docked }) => ({ x, y, a, b, docked })) };
+        strings: this.strings.map(s => ({ ...s, notes: [...s.notes] })), modules: this.modules.map(({ x, y, a, b, docked, loops }) => ({ x, y, a, b, docked, loops })) };
     }
     this.strings = []; this.leads = [];
     this.holds.clear(); this.pending.clear(); this.draft = null;
-    for (const m of this.modules) m.docked = true;
+    for (const m of this.modules) { m.docked = true; m.loops = null; }
   }
 
   undoClear() {
@@ -448,6 +543,10 @@ export class Scene {
       const [x, y] = CHAIN_SPOTS[i];
       Object.assign(this.modules.find(m => m.id === id), { a, b, x: x * this.w, y: this.h * (0.5 + (y - 0.5) * Math.min(1, 0.65 * this.w / this.h)), docked: false });
     });
+    if (t.drums) {
+      const [a, b] = t.drums;
+      Object.assign(this.modules.find(m => m.id === 'drums'), { a, b, x: Math.max(this.w * 0.2, TRAY + 62), y: this.h * 0.27, docked: false });
+    }
   }
 
   // ---- the round: four sets of notes for the same strings

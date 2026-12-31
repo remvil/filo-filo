@@ -38,12 +38,67 @@ export function mouthShape(face) {
   return { open: clamp01((open - 0.015) / 0.17), wide: clamp01((width - 0.4) / 0.3) };
 }
 
-// Head turned left or right, in radians: 0 when the eyes are level with the camera.
-export function headTurn(face) {
-  const across = sub(face[263], face[33]);
-  return Math.atan2(across[2], Math.hypot(across[0], across[1]));
+// The four things the head can do, as raw numbers. They mean something only against the
+// player's own resting pose (see headGesture).
+export function headPose(face) {
+  const eyes = sub(face[33], face[263]);                       // mirrored: 33 is on the right of the screen
+  const brow = (gap(face[105], face[159]) + gap(face[334], face[386])) / 2 / (Math.hypot(...eyes) || 1);
+  return {
+    turn: Math.atan2(-eyes[2], Math.hypot(eyes[0], eyes[1])),  // left or right
+    tilt: Math.atan2(eyes[1], eyes[0]),                        // ear to shoulder, right is positive
+    nod: Math.atan2(face[10].z - face[152].z, face[152].y - face[10].y),   // chin down is positive
+    brow,                                                      // how far the eyebrows are from the eyes
+  };
 }
 
-// From the turn to an amount, 0..1. Either side counts; small movements do not.
-const HEAD_FREE = 0.17, HEAD_FULL = 0.6;     // about 10 and 35 degrees
-export const headAmount = (turn, rest) => clamp01((Math.abs(turn - rest) - HEAD_FREE) / (HEAD_FULL - HEAD_FREE));
+const past = (v, free, full) => clamp01((Math.abs(v) - free) / (full - free));
+// echo 0..1 from turning, bend -1..1 from tilting, shine 0..1 from raising the eyebrows.
+export function headGesture(pose, rest) {
+  const tilt = wrap(pose.tilt - rest.tilt);
+  return {
+    echo: past(pose.turn - rest.turn, 0.17, 0.6),
+    bend: Math.sign(tilt) * past(tilt, 0.16, 0.5),
+    shine: clamp01((pose.brow / (rest.brow || 1) - 1.14) / 0.3),
+  };
+}
+
+// The talk box lets itself in when the mouth opens, and out when it has been closed for a while,
+// so a closed mouth never leaves the player in silence.
+export class MouthGate {
+  constructor() { this.mix = 0; this.on = false; this.last = 0; }
+  next(mouth, now, dt) {
+    if (!mouth) this.on = false;
+    else {
+      if (mouth.open > 0.3) this.on = true;
+      if (mouth.open > 0.12) this.last = now;
+      if (now - this.last > 1300) this.on = false;
+    }
+    this.mix += ((this.on ? 1 : 0) - this.mix) * (1 - Math.exp(-dt / (this.on ? 0.04 : 0.25)));
+    if (this.mix < 0.004) this.mix = 0;
+    return this.mix;
+  }
+}
+
+// Nod along and get the tempo: four nods at an even pace.
+export class NodTempo {
+  constructor() { this.slow = null; this.wasUp = false; this.top = 0; this.times = []; this.beat = -1e9; }
+  next(nod, now) {
+    if (this.slow === null) this.slow = nod;
+    this.slow += (nod - this.slow) * 0.06;
+    const v = nod - this.slow;
+    if (v > 0.05) { this.wasUp = true; if (v > this.top) { this.top = v; this.at = now; } return null; }
+    if (!this.wasUp || v > this.top * 0.4) return null;
+    this.wasUp = false; this.top = 0;                          // the chin has come back up: that was a nod
+    const t = this.at, gapMs = t - (this.times.at(-1) ?? -1e9);
+    if (gapMs < 280) return null;
+    if (gapMs > 1500) this.times = [];
+    this.times.push(t); this.beat = now;
+    if (this.times.length < 4) return null;
+    this.times = this.times.slice(-5);
+    const steps = this.times.slice(1).map((x, i) => x - this.times[i]), mean = steps.reduce((a, b) => a + b, 0) / steps.length;
+    if (steps.some(d => Math.abs(d - mean) > mean * 0.2)) return null;
+    let bpm = 60000 / mean;
+    while (bpm < 60) bpm *= 2;
+    return Math.round(Math.min(180, bpm));
+  }
+}
