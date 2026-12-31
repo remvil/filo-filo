@@ -2,7 +2,7 @@
 import { createStats } from './stats.js';
 
 const VERSION = '1.0';
-const STATS_URL = 'https://app-stats.saosalomao.workers.dev/session';   // empty: nothing is sent
+const STATS_URL = 'https://app-stats.remvil-apps.workers.dev/session';   // empty: nothing is sent
 
 export function setupUsage(scene, tracker, { mix, tempo }) {
   const stats = createStats({ app: 'filo-filo', version: VERSION, url: STATS_URL });
