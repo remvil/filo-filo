@@ -40,6 +40,8 @@ export const TEMPLATES = [
     voices: [[[57,57,60,57],1,.17], [[64,64,64,62],.5,.15], [[69,67,72,69],0,.15]],
     chain: [['lowpass',.4,.3], ['wave',.05,.4], ['vibrato',.6,.2], ['echo',.95,.55]] },
 ];
+// On an upright phone the chain goes round instead.
+export const TALL_SPOTS = [[.52,.48], [.76,.4], [.88,.52], [.76,.65], [.52,.72]];
 export const CHAIN_SPOTS = [[.48,.5], [.61,.42], [.74,.5], [.87,.42], [.87,.66]];
 
 // A new patch every time: a common chord progression in a random key, and a random chain.

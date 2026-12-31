@@ -1,4 +1,4 @@
-import { Scene, A4, TURN, MAX_STRINGS, TRAY, CELLS } from './scene.js';
+import { Scene, A4, TURN, MAX_STRINGS, CELLS } from './scene.js';
 import { Audio } from './audio.js';
 import { Tracker } from './tracking.js';
 import { Painter } from './draw.js';
@@ -15,13 +15,16 @@ const handUI = new HandUI(), mouthGate = new MouthGate();
 const tracker = new Tracker(video, () => ({ w: scene.w, h: scene.h }));
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 const MODES = ['build', 'play', 'harp'];
+const fingers = new Map();                       // on a touch screen every finger is a pointer of its own
+const byTouch = matchMedia('(pointer:coarse)').matches;
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
 let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, nodded = false, wahSeen = false, phase = 0, last = 0;
 
 function fit() {
   const bar = $('bar').offsetHeight;
-  scene.padBottom = bar ? bar + 52 : 0;
+  scene.padBottom = bar ? bar + (Math.min(innerWidth, innerHeight) < 540 ? 34 : 52) : 0;
   scene.resize(innerWidth, innerHeight);
+  painter.k = top.k = scene.small ? .78 : 1;
 }
 addEventListener('resize', fit); fit();
 
@@ -29,9 +32,43 @@ function ensureAudio() {
   audio ||= new Audio();
   audio.ctx.resume();
 }
+// Keep the screen awake: with the camera on, nobody touches the phone.
+let awake = null;
+async function stayAwake(on) {
+  try {
+    if (on) awake = await navigator.wakeLock?.request('screen');
+    else { await awake?.release(); awake = null; }
+  } catch { /* not available, or the page is hidden */ }
+}
+document.addEventListener('visibilitychange', () => { if (playing && document.visibilityState === 'visible') stayAwake(true); });
+
+// Full screen. iPhones do not offer it to pages: there, adding Filo to the Home Screen does the same.
+const page = document.documentElement, enterFull = page.requestFullscreen || page.webkitRequestFullscreen;
+const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+const asApp = matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches || navigator.standalone;
+const iPhone = /iphone|ipod/i.test(navigator.userAgent);
+function leaveFull() { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+$('full').hidden = !!asApp || !(enterFull || iPhone);
+$('full').onclick = async () => {
+  if (isFull()) return leaveFull();
+  if (iPhone || !enterFull) { $('homeTip').hidden = !$('homeTip').hidden; return; }
+  try { await enterFull.call(page, { navigationUI: 'hide' }); } catch { /* refused: stay as we are */ }
+};
+$('homeTip').onclick = () => { $('homeTip').hidden = true; };
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => {
+  $('full').setAttribute('aria-label', isFull() ? 'Esci dallo schermo intero' : 'Schermo intero');
+});
+
+// The phone's back gesture leaves the stage, not the page.
+addEventListener('popstate', () => { if (playing) leave(); });
+if (byTouch) $('goMouse').textContent = 'Prova con le dita';
+
 function show(on) {
   playing = on;
-  $('start').hidden = on; $('bar').hidden = !on; $('hint').hidden = !on; $('tune').hidden = !on;
+  $('start').hidden = on; $('bar').hidden = !on; $('hint').hidden = !on; $('tune').hidden = $('leave').hidden = !on;
+  $('homeTip').hidden = true;
+  stayAwake(on);
+  if (on && !history.state?.playing) history.pushState({ playing: true }, '');
   for (const id of ['mouth', 'head', 'nod']) $(id).disabled = !cameraOn;
   $('needCamera').hidden = cameraOn;
   if (on && cameraOn) { setHead(true); setMouth(true); }
@@ -56,17 +93,17 @@ $('goCam').onclick = async () => {
     await tracker.load();
     cameraOn = true;
     show(true);
-    tracker.run(() => { leave(); note.textContent = 'Il riconoscimento delle mani si è fermato. Riprova, oppure usa il mouse.'; });
+    tracker.run(() => { leave(); note.textContent = 'Il riconoscimento delle mani si è fermato. Riprova, oppure continua senza telecamera.'; });
     note.textContent = '';
   } catch (e) {
     console.error(e);
     tracker.stop();
     video.hidden = $('tint').hidden = true;
     note.textContent = {
-      NotAllowedError: 'La telecamera qui non è disponibile o il permesso è stato negato. Apri la pagina in Chrome, oppure prova con il mouse.',
-      NotFoundError: 'Non trovo nessuna telecamera. Collegane una, oppure prova con il mouse.',
+      NotAllowedError: 'La telecamera qui non è disponibile o il permesso è stato negato. Apri la pagina in Chrome, oppure prova senza.',
+      NotFoundError: 'Non trovo nessuna telecamera. Collegane una, oppure prova senza.',
       NotReadableError: 'La telecamera è usata da un altro programma. Chiudilo e riprova.',
-    }[e?.name] || 'Non riesco a caricare il riconoscimento delle mani. Ricarica la pagina, oppure prova con il mouse.';
+    }[e?.name] || 'Non riesco a caricare il riconoscimento delle mani. Ricarica la pagina, oppure prova senza.';
   }
   $('goCam').disabled = false;
 };
@@ -76,6 +113,9 @@ function leave() {
   scene.clear(); audio?.sync(scene); menu.close();
   video.hidden = $('tint').hidden = true;
   show(false);
+  fingers.clear();
+  leaveFull();
+  if (history.state?.playing) history.back();
 }
 $('stop').onclick = leave;
 function setMouth(on) {
@@ -140,25 +180,37 @@ for (const id of MODES) $(id).onclick = () => setMode(id);
 
 // The mouse (or a finger) acts as one more pinching hand.
 const place = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.over = true; };
-canvas.onpointerdown = e => { place(e); mouse.down = true; canvas.setPointerCapture(e.pointerId); };
-canvas.onpointermove = place;
-canvas.onpointerup = canvas.onpointercancel = e => { place(e); mouse.down = false; };
+const touchOf = e => { const p = { x: e.clientX, y: e.clientY }; return { id: `touch${e.pointerId}`, ...p, down: true, tip: p, tap: true }; };
+canvas.onpointerdown = e => {
+  canvas.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'touch') return void fingers.set(e.pointerId, touchOf(e));
+  place(e); mouse.down = true;
+};
+canvas.onpointermove = e => {
+  if (e.pointerType !== 'touch') return place(e);
+  if (fingers.get(e.pointerId)?.down) fingers.set(e.pointerId, touchOf(e));
+};
+canvas.onpointerup = canvas.onpointercancel = e => {
+  if (e.pointerType !== 'touch') { place(e); mouse.down = false; return; }
+  const f = fingers.get(e.pointerId);
+  if (f) { f.down = false; f.tip = null; }        // seen lifted once by the scene, then forgotten
+};
 // With the mouse, the wheel stands in for the wrist.
 canvas.addEventListener('wheel', e => { e.preventDefault(); mouse.turn += e.deltaY / 400; }, { passive: false });
-canvas.onpointerleave = () => { if (!mouse.down) mouse.over = false; };
+canvas.onpointerleave = e => { if (!mouse.down) mouse.over = false; };
 
 const t0Harp = () => scene.beamHits.size > 6;   // by now the player knows how the harp works
 function hint() {
   if (document.body.dataset.panel) return '';
   const hands = tracker.tracks;
   if (scene.mode === 'play') {
-    if (scene.leads.some(l => l.by)) return wahSeen ? '' : `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre suoni: si muove il filtro`;
+    if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre suoni: si muove il filtro`;
     if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
     return `${cameraOn ? 'Pizzica' : 'Premi e trascina'}: in alto e in basso la nota, ai lati il timbro`;
   }
   if (scene.mode === 'harp') {
     if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
-    return t0Harp() ? '' : `Passa ${cameraOn ? 'gli indici' : 'il mouse'} attraverso i raggi: in alto il suono è più brillante`;
+    return t0Harp() ? '' : `Passa ${cameraOn ? 'gli indici' : byTouch ? 'le dita' : 'il mouse'} attraverso i raggi: in alto il suono è più brillante`;
   }
   const holds = [...scene.holds.values()];
   if (scene.recording && scene.running) {
@@ -169,7 +221,7 @@ function hint() {
   if (module) return module.part === 'arm' ? module.item.hint : 'Avvicina il modulo a un filo; i moduli vicini si collegano tra loro';
   const inHand = holds.find(h => h.part === 'mid');
   if (inHand && scene.tone(inHand.item) < .995) return 'Il polso apre e chiude il filtro, le altre dita danno la risonanza';
-  if (inHand && !wahSeen) return `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre tieni il filo: si muove il filtro`;
+  if (inHand && !wahSeen && (cameraOn || !byTouch)) return `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre tieni il filo: si muove il filtro`;
   if (inHand) return scene.advance ? 'Quando lasci, si posa sulla nota giusta di questo accordo' : `Stai cambiando l'accordo ${scene.cell + 1}`;
   if (holds.length) return 'Gira per la forma d\'onda, allunga per il volume';
   if (scene.draft) return 'Allontana le mani';
@@ -197,7 +249,7 @@ function paintStage(t) {
   else painter.staff(scene, lit);
 
   const heldString = [...scene.holds.values()].find(h => h.part === 'mid' && !('slot' in h.item));
-  if (build) painter.tray(scene, heldString && heldString.item.x < TRAY * .8);
+  if (build) painter.tray(scene, heldString && heldString.item.x < scene.tray * .8);
   else painter.g.globalAlpha = mode === 'harp' ? .4 : .55;
 
   const hover = build && [...tracker.tracks.filter(h => !h.down), ...(mouse.over && !mouse.down ? [mouse] : [])].map(p => scene.pick(p));
@@ -236,7 +288,8 @@ function frame() {
     const hands = tracker.tracks;
     const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), t);
     scene.beat = audio.beat(scene);
-    scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }], t);
+    scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], t);
+    for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
     audio.sync(scene, headOn ? tracker.head : undefined);
     for (const p of scene.plucked.splice(0)) audio.pluck(p);
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, t, dt);

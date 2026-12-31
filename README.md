@@ -22,6 +22,7 @@ Il video non lascia il computer: mani e viso sono riconosciuti nel browser.
 | Annuisci quattro volte a ritmo | Cambia il tempo (si accende dal menu) |
 | «Ripeti gesti», poi muovi un braccio o il polso | Il movimento si ripete a tempo; riprendilo per fermarlo |
 | «Arpa», poi passa gli indici tra i raggi | Pizzica le note della scala |
+| Senza telecamera: mouse, oppure le dita sullo schermo | Stessi gesti; ogni dito vale per sé |
 | Pizzica un pulsante e tieni mezzo secondo | Lo preme; un passaggio veloce non fa nulla |
 | Apri la bocca | Apre il filtro, come un talk box |
 

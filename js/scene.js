@@ -5,14 +5,15 @@
 // follows the hand; when it is let go it settles on the closest note of the scale.
 import { noteToHz } from './waves.js';
 import { SCALES, MAGNETS, attract, nearest, inScale } from './scales.js';
-import { CHAIN_SPOTS } from './templates.js';
+import { CHAIN_SPOTS, TALL_SPOTS } from './templates.js';
 import { MODULES, ARC, ARC_START, BODY, ARM_MIN, ARM_MAX } from './modules.js';
 
 export const A4 = 69;
 export const TURN = Math.PI / 3; // rotation from one waveform to the next
 export const MAX_STRINGS = 8;
 export const HOLD_MS = 420;      // pinch and keep still this long: a string is born
-export const TRAY = 128;         // width of the module tray, on the left
+export const TRAY = 128;         // width of the module tray, on the left (narrower on phones)
+const SMALL = 540;               // a screen with a side shorter than this is a phone
 // What a repeated gesture replays, by the part that was moved.
 const LOOPED = { arm: ['a', 'b'], wrist: ['twist', 'spread'], end: ['morph', 'half'] };
 const FREE_TURN = 0.22;          // radians the wrist may turn before the filter moves
@@ -22,6 +23,7 @@ const RANGE = 24;                // semitones from the bottom line to the top li
 const STILL = 34;                // pixels a "still" hand may wander
 const OPENING_MS = 90;           // fingers opening drag the point: ignore this last bit
 
+const byFinger = id => /^(mouse|touch)/.test(id);   // precise, unlike a hand on camera
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleOf = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -80,10 +82,15 @@ export class Scene {
     const kx = this.w ? w / this.w : 1, ky = this.h ? h / this.h : 1;
     this.w = w; this.h = h;
     this.unit = Math.min(w, h * 1.4);
+    this.small = Math.min(w, h) < SMALL;
+    this.size = this.small ? 0.72 : 1;  // modules and strings are drawn smaller on phones
     // The edges stay free for the buttons.
-    const top = Math.max(h * 0.15, 104), bottom = h - Math.max(h * 0.15, this.padBottom);
+    const top = this.small ? 72 : Math.max(h * 0.15, 104), bottom = h - Math.max(this.small ? 60 : h * 0.15, this.padBottom);
     this.middle = (top + bottom) / 2;
     this.step = (bottom - top) / RANGE;   // vertical pixels per semitone
+    this.top = top; this.bottom = bottom;
+    this.columns = this.small && (bottom - top) / this.modules.length < 40 ? 2 : 1;
+    this.tray = this.small ? this.columns * 46 + 8 : TRAY;
     this.minHalf = this.unit * 0.05;    // shorter than this: let go and it vanishes
     this.maxHalf = this.unit * 0.36;
     this.newHalf = Math.max(this.unit * 0.13, this.minHalf * 2);
@@ -92,15 +99,22 @@ export class Scene {
       s.half = clamp(s.half * kx, this.minHalf * 1.2, this.maxHalf);
     }
     for (const m of this.modules) {
-      if (m.docked) { m.x = TRAY / 2; m.y = this.slotY(m); } else { m.x *= kx; m.y *= ky; }
+      if (m.docked) { m.x = this.slotX(m); m.y = this.slotY(m); } else { m.x *= kx; m.y *= ky; }
     }
   }
 
   get centre() { return A4 + 12 * this.octave; }
   get low() { return this.centre - RANGE / 2; }
   get high() { return this.centre + RANGE / 2; }
-  get slotGap() { return Math.min(84, (this.h - 200) / this.modules.length); }
-  slotY(m) { return this.h * 0.5 + (m.slot - (this.modules.length - 1) / 2) * this.slotGap; }
+  get rows() { return Math.ceil(this.modules.length / this.columns); }
+  get slotGap() {
+    return this.small ? Math.min(54, (this.bottom - this.top) / this.rows) : Math.min(84, (this.h - 200) / this.modules.length);
+  }
+  slotX(m) { return this.columns === 1 ? this.tray / 2 : 27 + 46 * Math.floor(m.slot / this.rows); }
+  slotY(m) {
+    const middle = this.small ? (this.top + this.bottom) / 2 : this.h * 0.5;
+    return middle + (m.slot % this.rows - (this.rows - 1) / 2) * this.slotGap;
+  }
   yOf(note) { return this.middle - (note - this.centre) * this.step; }
   rawAt(y) { return clamp(this.centre + (this.middle - y) / this.step, this.low, this.high); }
   slide(raw) { return attract(raw, this.scale, this.root, this.magnet.mix); }
@@ -117,7 +131,7 @@ export class Scene {
     return [{ x: s.x - dx, y: s.y - dy }, { x: s.x + dx, y: s.y + dy }];
   }
   armAngle(m) { return ARC_START + m.a * ARC; }
-  armLength(m) { return ARM_MIN + m.b * (ARM_MAX - ARM_MIN); }
+  armLength(m) { return (ARM_MIN + m.b * (ARM_MAX - ARM_MIN)) * this.size; }
   armTip(m) {
     const a = this.armAngle(m), l = this.armLength(m);
     return { x: m.x + Math.cos(a) * l, y: m.y + Math.sin(a) * l };
@@ -155,7 +169,7 @@ export class Scene {
   // ---- grabbing
 
   heldParts(item) { return [...this.holds.values()].filter(h => h.item === item).map(h => h.part); }
-  radius(p) { return p.id === 'mouse' ? 30 : Math.max(40, this.unit * 0.055); }
+  radius(p) { return byFinger(p.id) ? 30 : Math.max(40, this.unit * 0.055); }
 
   // What a pinch at this point would grab: part 0/1 = ends, 'arm', or 'mid' = centre.
   pick(p, radius = this.radius(p)) {
@@ -212,7 +226,7 @@ export class Scene {
       const { item, part } = hit;
       const q = part === 'mid' ? item : part === 'arm' ? this.armTip(item) : this.ends(item)[part];
       this.hold(p, item, part, q.x - p.x, q.y - p.y);
-    } else if (p.x > TRAY && this.strings.length < MAX_STRINGS) {
+    } else if (p.x > this.tray && this.strings.length < MAX_STRINGS) {
       this.pending.set(p.id, { x: p.x, y: p.y, t: this.now });
     }
   }
@@ -238,7 +252,7 @@ export class Scene {
       if (dist(p, w) > STILL) {
         this.pending.delete(id);
         // 2. With the mouse, dragging away pulls the string out.
-        if (id === 'mouse' && !this.draft) this.draft = { ids: [id], a: { x: w.x, y: w.y }, b: { x: p.x, y: p.y }, string: null };
+        if (byFinger(id) && !this.draft) this.draft = { ids: [id], a: { x: w.x, y: w.y }, b: { x: p.x, y: p.y }, string: null };
       } else if (this.now - w.t > HOLD_MS && this.strings.length < MAX_STRINGS) {
         this.pending.delete(id);
         this.hold(p, this.addString(p.x, p.y, this.newHalf), 'mid');
@@ -249,7 +263,7 @@ export class Scene {
   // 3. Two hands pinch close to each other and move apart.
   tryDraft(pointers) {
     if (this.strings.length >= MAX_STRINGS) return;
-    const free = pointers.filter(p => p.down && p.id !== 'mouse' && p.x > TRAY && !this.holds.has(p.id));
+    const free = pointers.filter(p => p.down && !byFinger(p.id) && p.x > this.tray && !this.holds.has(p.id));
     if (free.length < 2) return;
     const [a, b] = free[0].x <= free[1].x ? free : [free[1], free[0]];
     if (dist(a, b) > this.unit * 0.24) return;
@@ -303,7 +317,7 @@ export class Scene {
       else { raw = this.bend(item, y); this.wring(item, hold, p); }
     } else if (part === 'arm') {
       const l = dist(item, { x, y });
-      item.b = clamp((l - ARM_MIN) / (ARM_MAX - ARM_MIN), 0, 1);
+      item.b = clamp((l / this.size - ARM_MIN) / (ARM_MAX - ARM_MIN), 0, 1);
       if (l > 20) item.a = clamp(item.a + wrap(angleOf(item, { x, y }) - this.armAngle(item)) / ARC, 0, 1);
     } else {
       const q = { x, y };
@@ -324,7 +338,7 @@ export class Scene {
 
   // The note that was meant: the middle of a vibrato, or the last place reached by a slide.
   meant(log, id) {
-    const last = id === 'mouse' ? this.now : this.now - OPENING_MS;
+    const last = byFinger(id) ? this.now : this.now - OPENING_MS;
     const useful = log.filter(e => e.t <= last);
     const end = useful.at(-1) || log[0];
     const recent = useful.filter(e => e.t > last - 320).map(e => e.raw);
@@ -339,7 +353,7 @@ export class Scene {
 
   letGo(hold, id) {
     const { item, part, log } = hold;
-    if (hold.rec) this.keepLoop(item, this.loopKey(item, part), hold.rec.filter(e => id === 'mouse' || e.t <= this.now - OPENING_MS));
+    if (hold.rec) this.keepLoop(item, this.loopKey(item, part), hold.rec.filter(e => byFinger(id) || e.t <= this.now - OPENING_MS));
     if (log.length) {
       const { end, raw } = this.meant(log, id);
       if (part === 'mid') { item.x = end.x; if (!('slot' in item)) { item.target = this.exact(raw); item.twist = end.twist; item.spread = end.spread; } }
@@ -347,8 +361,8 @@ export class Scene {
       else { item.half = end.half; item.angle = end.angle; item.morph = end.morph; }
     }
     if ('slot' in item) {
-      if (item.x < TRAY) { item.docked = true; item.loops = null; }
-    } else if ((this.closing(item) || item.x < TRAY * 0.8) && !this.heldParts(item).length) this.remove(item);
+      if (item.x < this.tray) { item.docked = true; item.loops = null; }
+    } else if ((this.closing(item) || item.x < this.tray * 0.8) && !this.heldParts(item).length) this.remove(item);
   }
 
   // ---- gestures that repeat
@@ -406,6 +420,13 @@ export class Scene {
   get beamTop() { return this.yOf(this.high) - 8; }
   get beamBottom() { return this.yOf(this.low) + 8; }
 
+  touchBeam({ note }, tip, force, delay) {
+    if (this.now - (this.beamHits.get(note) ?? -1e9) < 90) return;
+    this.beamHits.set(note, this.now);
+    const height = 1 - (tip.y - this.beamTop) / (this.beamBottom - this.beamTop);
+    this.plucked.push({ note, force, bright: clamp(height, 0, 1), delay });
+  }
+
   updateHarp(pointers, dt) {
     const beams = this.beams(), next = new Map();
     for (const p of pointers) {
@@ -416,15 +437,17 @@ export class Scene {
       let x = was ? was.x : tip.x;
       if (tip.x > x + 7) x = tip.x - 7; else if (tip.x < x - 7) x = tip.x + 7;
       next.set(p.id, { x });
+      // A finger on the glass also plucks where it lands.
+      if (!was && p.tap && tip.y >= this.beamTop && tip.y <= this.beamBottom) {
+        const b = beams.reduce((a, c) => (Math.abs(c.x - tip.x) < Math.abs(a.x - tip.x) ? c : a));
+        if (Math.abs(b.x - tip.x) < 26) this.touchBeam(b, tip, 0.7, 0);
+      }
       if (!was || x === was.x || tip.y < this.beamTop || tip.y > this.beamBottom) continue;
       const speed = Math.abs(x - was.x) / Math.max(dt, 0.008) / this.w;
       const crossed = beams.filter(b => (was.x < b.x && x >= b.x) || (was.x > b.x && x <= b.x));
       if (x < was.x) crossed.reverse();
       crossed.slice(0, 8).forEach((b, i) => {
-        if (this.now - (this.beamHits.get(b.note) ?? -1e9) < 90) return;
-        this.beamHits.set(b.note, this.now);
-        const height = 1 - (tip.y - this.beamTop) / (this.beamBottom - this.beamTop);
-        this.plucked.push({ note: b.note, force: clamp(0.35 + speed * 0.5, 0.35, 1), bright: clamp(height, 0, 1), delay: i * 0.018 });
+        this.touchBeam(b, tip, clamp(0.35 + speed * 0.5, 0.35, 1), i * 0.018);
       });
     }
     this.fingers = next;
@@ -441,7 +464,7 @@ export class Scene {
     }
     for (const m of this.modules) {
       if (!m.docked) continue;
-      m.x = go(m.x, TRAY / 2, 0.3); m.y = go(m.y, this.slotY(m), 0.3);
+      m.x = go(m.x, this.slotX(m), 0.3); m.y = go(m.y, this.slotY(m), 0.3);
     }
   }
 
@@ -485,7 +508,7 @@ export class Scene {
     this.mode = mode;
     this.holds.clear(); this.pending.clear(); this.draft = null; this.fingers.clear();
     for (const l of this.leads) if (l.by) { l.by = null; l.gone = this.now; }
-    for (const m of this.modules) if (m.x < TRAY) m.docked = true;
+    for (const m of this.modules) if (m.x < this.tray) m.docked = true;
   }
 
   // Change scale, root or magnet; strings move to the closest note that fits.
@@ -532,20 +555,21 @@ export class Scene {
     this.clear();
     this.setMode(t.mode || 'build');
     Object.assign(this, { scale: SCALES.find(s => s.id === t.scale), root: t.root, octave: t.octave, bpm: t.bpm, bars: t.bars, cell: 0, advance: true, running: true });
+    const tall = this.h > this.w * 1.3;       // a phone held upright
     t.voices.forEach(([notes, morph, half], i) => {
-      const x = this.w * (t.voices.length > 1 ? 0.35 + 0.29 * i / (t.voices.length - 1) : 0.45);
+      const x = this.w * (t.voices.length > 1 ? (tall ? 0.33 : 0.35) + 0.29 * i / (t.voices.length - 1) : 0.45);
       const s = this.addString(x, this.h / 2, this.unit * half);
       s.notes = [...notes];
       s.morph = morph; s.baseAngle = -morph * TURN; s.angle = 0;   // level, whatever the waveform
       s.note = s.target; s.y = this.yOf(s.target);
     });
     t.chain.forEach(([id, a, b], i) => {
-      const [x, y] = CHAIN_SPOTS[i];
-      Object.assign(this.modules.find(m => m.id === id), { a, b, x: x * this.w, y: this.h * (0.5 + (y - 0.5) * Math.min(1, 0.65 * this.w / this.h)), docked: false });
+      const [x, y] = (tall ? TALL_SPOTS : CHAIN_SPOTS)[i];
+      Object.assign(this.modules.find(m => m.id === id), { a, b, x: x * this.w, y: this.h * (0.5 + (y - 0.5) * (tall ? 1 : Math.min(1, 0.65 * this.w / this.h))), docked: false });
     });
     if (t.drums) {
       const [a, b] = t.drums;
-      Object.assign(this.modules.find(m => m.id === 'drums'), { a, b, x: Math.max(this.w * 0.2, TRAY + 62), y: this.h * 0.27, docked: false });
+      Object.assign(this.modules.find(m => m.id === 'drums'), { a, b, x: Math.max(this.w * 0.2, this.tray + 62 * this.size), y: this.h * 0.27, docked: false });
     }
   }
 

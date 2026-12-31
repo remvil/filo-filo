@@ -1,6 +1,6 @@
 // Everything painted over the camera picture.
 import { sample, color, WAVES, noteName } from './waves.js';
-import { TURN, HOLD_MS, TRAY } from './scene.js';
+import { TURN, HOLD_MS } from './scene.js';
 import { inScale } from './scales.js';
 import { ARC, ARC_START, BODY, FILTER_CENTS } from './modules.js';
 
@@ -9,7 +9,7 @@ const FONT = '"Familjen Grotesk",system-ui,sans-serif';
 const BONES = [[0,1,2,3,4],[0,5,6,7,8],[5,9,13,17,0],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
 
 export class Painter {
-  constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); }
+  constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.k = 1; }   // k: size of texts and strings
 
   begin(w, h) {
     const r = Math.min(2, devicePixelRatio || 1);
@@ -36,6 +36,7 @@ export class Painter {
 
   text(str, x, y, size, fill = CREAM, align = 'center', weight = 700) {
     const g = this.g;
+    size = Math.max(11, size * this.k);
     g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = 'middle';
     g.lineWidth = Math.max(4, size / 6); g.strokeStyle = DARK; g.strokeText(str, x, y);
     g.fillStyle = fill; g.fillText(str, x, y);
@@ -65,7 +66,7 @@ export class Painter {
 
   staff(scene, lit) {
     const g = this.g, all = scene.scale.steps.length === 12;
-    const left = scene.mode === 'play' ? 0 : TRAY, small = scene.step < 17;
+    const left = scene.mode === 'play' ? 0 : scene.tray, small = scene.step < 17;
     for (let n = scene.low; n <= scene.high; n++) {
       if (!inScale(n, scene.scale, scene.root)) continue;
       const y = scene.yOf(n), root = ((n % 12) + 12) % 12 === scene.root;
@@ -189,8 +190,8 @@ export class Painter {
 
     if (held.includes(0) || held.includes(1)) this.dial(s, held.includes(1) ? 0 : Math.PI);
     this.wave(a, b, s.morph, cycles, amp, phase, [[DARK + '99', 11], [col, glow > .5 ? 5 : 3.5]]);
-    [a, b].forEach((p, i) => this.disc(p.x, p.y, held.includes(i) ? 16 : 11, held.includes(i) ? CREAM : col, DARK));
-    this.disc(s.x, s.y, mid ? 24 : 18, mid ? CREAM : col, hot ? CREAM : DARK, 4);
+    [a, b].forEach((p, i) => this.disc(p.x, p.y, (held.includes(i) ? 16 : 11) * this.k, held.includes(i) ? CREAM : col, DARK));
+    this.disc(s.x, s.y, (mid ? 24 : 18) * this.k, mid ? CREAM : col, hot ? CREAM : DARK, 4);
     this.disc(s.x, s.y, 5, DARK);
     this.repeat(s.x, s.y, 38, loop);
     const tone = scene.tone(s);
@@ -207,7 +208,7 @@ export class Painter {
     const tx = steep ? s.x + (s.x > 280 ? -1 : 1) * (big ? 130 : 48) : s.x;
     const up = s.y > 150, gap = 30 + (big ? 48 : 12);
     const ty = steep ? s.y - (big ? 14 : 0) : up ? s.y - gap : s.y + gap - (big ? 22 : 0);
-    if (mid && s.x < TRAY * .8) return this.text('Lascia per togliere', TRAY + 8, s.y - 48, 20, CREAM, 'left');
+    if (mid && s.x < scene.tray * .8) return this.text('Lascia per togliere', scene.tray + 8, s.y - 48, 20, CREAM, 'left');
     if (closing) return this.text('Lascia per togliere', tx, ty, 20);
     if (!big) return this.text(noteName(s.target), tx, ty, 20, col);
     const cents = Math.round((s.note - s.target) * 100), wah = tone < .995 ? `, filtro ${Math.round(tone * 100)}%` : '';
@@ -259,36 +260,41 @@ export class Painter {
 
   // "sway" is how far a wave is moving this filter now, as a share of its arm's turn.
   module(scene, m, { held = [], hot = false, links = 0, sway = null, loop = null, thud = 0 }) {
-    const g = this.g, on = held.length > 0, r = m.docked ? Math.min(28, scene.slotGap * .33) : BODY;
+    const body = BODY * scene.size;
+    const g = this.g, on = held.length > 0, r = m.docked ? Math.min(scene.small ? 19 : 28, scene.slotGap * (scene.small ? .42 : .33)) : body;
     if (!m.docked) {
       if (on && !m.solo) {                        // what it can reach, while it is moved
         g.setLineDash([4, 14]); this.disc(m.x, m.y, scene.reach, TEAL + '14', TEAL + '99', 2.5); g.setLineDash([]);
       }
       const tip = scene.armTip(m), start = ARC_START;
-      g.beginPath(); g.arc(m.x, m.y, BODY + 9, start, start + ARC); g.strokeStyle = DARK + 'aa'; g.lineWidth = 7; g.stroke();
-      g.beginPath(); g.arc(m.x, m.y, BODY + 9, start, start + Math.max(.02, m.a) * ARC); g.strokeStyle = TEAL; g.lineWidth = 5; g.stroke();
+      g.beginPath(); g.arc(m.x, m.y, body + 9, start, start + ARC); g.strokeStyle = DARK + 'aa'; g.lineWidth = 7; g.stroke();
+      g.beginPath(); g.arc(m.x, m.y, body + 9, start, start + Math.max(.02, m.a) * ARC); g.strokeStyle = TEAL; g.lineWidth = 5; g.stroke();
       this.line(m, tip, DARK, 9); this.line(m, tip, TEAL, 5);
       if (sway !== null) {
         const at = start + Math.min(1, Math.max(0, m.a + sway)) * ARC;
-        this.line({ x: m.x + Math.cos(at) * (BODY + 2), y: m.y + Math.sin(at) * (BODY + 2) }, { x: m.x + Math.cos(at) * (BODY + 24), y: m.y + Math.sin(at) * (BODY + 24) }, '#ffd14d', 7);
+        this.line({ x: m.x + Math.cos(at) * (body + 2), y: m.y + Math.sin(at) * (body + 2) }, { x: m.x + Math.cos(at) * (body + 24), y: m.y + Math.sin(at) * (body + 24) }, '#ffd14d', 7);
       }
       this.disc(tip.x, tip.y, held.includes('arm') ? 16 : 12, held.includes('arm') ? CREAM : TEAL, DARK);
     }
-    if (thud > .03) { g.globalAlpha = thud; this.disc(m.x, m.y, BODY + 12 + 16 * (1 - thud), null, '#ffd14d', 7); g.globalAlpha = 1; }
-    this.repeat(m.x, m.y, BODY + 18, loop);
+    if (thud > .03) { g.globalAlpha = thud; this.disc(m.x, m.y, body + 12 + 16 * (1 - thud), null, '#ffd14d', 7); g.globalAlpha = 1; }
+    this.repeat(m.x, m.y, body + 18, loop);
     this.disc(m.x, m.y, r, held.includes('mid') ? CREAM : TEAL, hot ? CREAM : DARK, 4);
     this.symbol(m.id, m.x, m.y, r * .5);
-    if (m.docked) return this.text(m.name, m.x, m.y + r + 11, 13, CREAM, 'center', 500);
+    if (m.docked) return scene.small || this.text(m.name, m.x, m.y + r + 11, 13, CREAM, 'center', 500);
     const v = m.label(m.values(m.a, m.b));
-    this.text(on || hot ? `${m.name}, ${v}` : m.name, m.x, m.y + BODY + 27, 16, links || on ? CREAM : '#d9b8a4');
-    if (on && !links && !m.solo) this.text('Avvicinalo a un filo o a un altro modulo', m.x, m.y + BODY + 48, 15, CREAM, 'center', 500);
+    const label = on || hot ? `${m.name}, ${v}` : m.name;
+    g.font = `700 ${Math.max(11, 16 * this.k)}px "Familjen Grotesk", system-ui, sans-serif`;
+    const half = g.measureText(label).width / 2 + 6;     // keep the name on the screen
+    this.text(label, Math.max(half, Math.min(scene.w - half, m.x)), m.y + body + 27, 16, links || on ? CREAM : '#d9b8a4');
+    if (on && !links && !m.solo) this.text('Avvicinalo a un filo o a un altro modulo', m.x, m.y + body + 48, 15, CREAM, 'center', 500);
   }
 
   tray(scene, dropping) {
     const g = this.g;
     g.fillStyle = dropping ? '#ff5a36aa' : '#2a141099';
     g.beginPath(); const y0 = scene.slotY(scene.modules[0]), y1 = scene.slotY(scene.modules.at(-1));
-    g.roundRect(10, y0 - 40, TRAY - 20, y1 - y0 + 90, 26); g.fill();
+    if (scene.small) g.roundRect(3, y0 - scene.slotGap / 2 - 2, scene.tray - 6, scene.slotGap * scene.rows + 4, 18);
+    else g.roundRect(10, y0 - 40, scene.tray - 20, y1 - y0 + 90, 26); g.fill();
   }
 
   // ---- hands
