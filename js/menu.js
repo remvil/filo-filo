@@ -32,7 +32,7 @@ export function setupMenu(scene, { onLoad }) {
 
   const card = (id, title, text, act) => {
     const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span');
-    b.id = `load-${id}`; name.textContent = title; about.textContent = text;
+    b.id = `load-${id}`; b.dataset.stat = `example:${id}`; name.textContent = title; about.textContent = text;
     b.append(name, about);
     b.onclick = () => { act(); toggle(false); onLoad(); };
     $('patches').append(b);

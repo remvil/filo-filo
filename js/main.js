@@ -5,6 +5,7 @@ import { Painter } from './draw.js';
 import { color as colorOf } from './waves.js';
 import { HandUI } from './hand-ui.js';
 import { setupMenu } from './menu.js';
+import { setupUsage } from './usage.js';
 import { MouthGate, NodTempo } from './body.js';
 
 const $ = id => document.getElementById(id);
@@ -15,7 +16,7 @@ const tracker = new Tracker(video, () => ({ w: scene.w, h: scene.h }));
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 const MODES = ['build', 'play', 'harp'];
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
-let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, wahSeen = false, phase = 0, last = 0;
+let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, nodded = false, wahSeen = false, phase = 0, last = 0;
 
 function fit() {
   const bar = $('bar').offsetHeight;
@@ -35,9 +36,11 @@ function show(on) {
   $('needCamera').hidden = cameraOn;
   if (on && cameraOn) { setHead(true); setMouth(true); }
   fit();
+  if (on) { stats.count(cameraOn ? 'input:camera' : 'input:mouse'); stats.start(); } else stats.stop();
   if (on && !scene.strings.length) menu.examples();
 }
 const menu = setupMenu(scene, { onLoad() { audio.restart(); setMode(scene.mode); } });
+const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const was = nodded; nodded = false; return was; } });
 
 $('goMouse').onclick = () => { ensureAudio(); show(true); };
 
@@ -239,7 +242,7 @@ function frame() {
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, t, dt);
     audio.speak(tracker.mouth, mix);
     const bpm = nods && tracker.pose && nods.next(tracker.pose.nod, t);
-    if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; menu.paint(); }
+    if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(t);
     paintTransport();
     wahSeen ||= [...scene.strings, ...scene.leads].some(s => scene.tone(s) < .8);
