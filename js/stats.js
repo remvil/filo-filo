@@ -17,7 +17,8 @@
 // (for the local hour, and to tell if the place is believable), and the list of features used.
 // Who opens the page without starting is counted too, as a visit. The id is made up when the page opens and is never stored, so visits cannot be linked.
 // Nothing here can break or slow the app: no reply is awaited and every failure is ignored.
-const EVERY_MS = 5 * 60 * 1000, LOOK_MS = 400;
+// Sent soon after opening and soon after starting, not only on leaving: phones may close a page without a word.
+const EVERY_MS = 5 * 60 * 1000, OPENED_MS = 5000, STARTED_MS = 8000, LOOK_MS = 400;
 
 // An iPad says it is a Mac, but no Mac has a touch screen.
 export function platformOf(agent, touches = 0) {
@@ -73,6 +74,7 @@ export function createStats({ app, version, url }) {
   });
   addEventListener('pagehide', () => { pause(); send(); });
   setInterval(send, EVERY_MS);
+  setTimeout(send, OPENED_MS);
 
   const count = (feature, times = 1) => { if (available && on) used[feature] = Math.min(99999, (used[feature] || 0) + times); };
   // An app's test may fail while it is loading or closing: that is not worth an error.
@@ -89,7 +91,7 @@ export function createStats({ app, version, url }) {
       on = value;
       try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* not remembered */ }
     },
-    start() { begun = true; resume(); },
+    start() { if (!begun) setTimeout(send, STARTED_MS); begun = true; resume(); },
     stop() { pause(); send(); },
     count,
     watch(feature, test) {
