@@ -52,6 +52,7 @@ export class Scene {
     this.leads = [];             // theremin voices, alive while a hand pinches
     this.modules = MODULES.map((m, i) => ({ ...m, slot: i, docked: true, x: 0, y: 0 }));
     this.mode = 'build';         // or 'play' (theremin) or 'harp'
+    this.made = { 'harp-notes': 0, strings: 0, grabs: 0 };   // running totals, for the statistics
     this.plucked = [];           // harp strings just touched, for the sound engine to collect
     this.fingers = new Map();    // pointer id -> where its fingertip was
     this.beamHits = new Map();   // note -> time it was last plucked
@@ -232,6 +233,7 @@ export class Scene {
   }
 
   hold(p, item, part, dx = 0, dy = 0) {
+    this.made.grabs++;
     if (item.loops) delete item.loops[this.loopKey(item, part)];   // taking it back by hand stops the repeat
     this.holds.set(p.id, { item, part, dx, dy, log: [], turn: p.turn || 0, twist: item.twist || 0 });
   }
@@ -255,6 +257,7 @@ export class Scene {
         if (byFinger(id) && !this.draft) this.draft = { ids: [id], a: { x: w.x, y: w.y }, b: { x: p.x, y: p.y }, string: null };
       } else if (this.now - w.t > HOLD_MS && this.strings.length < MAX_STRINGS) {
         this.pending.delete(id);
+        this.made.strings++;
         this.hold(p, this.addString(p.x, p.y, this.newHalf), 'mid');
       }
     }
@@ -281,7 +284,7 @@ export class Scene {
     const last = hands[hands.length - 1];
     d.b = { x: last.x, y: last.y };
     const half = dist(d.a, d.b) / 2, x = (d.a.x + d.b.x) / 2, y = (d.a.y + d.b.y) / 2;
-    if (!d.string && half > this.unit * 0.11) d.string = this.addString(x, y, half);
+    if (!d.string && half > this.unit * 0.11) { d.string = this.addString(x, y, half); this.made.strings++; }
     if (!d.string) return;
     const s = d.string;
     s.x = x; s.half = Math.min(half, this.maxHalf);
@@ -424,6 +427,7 @@ export class Scene {
     if (this.now - (this.beamHits.get(note) ?? -1e9) < 90) return;
     this.beamHits.set(note, this.now);
     const height = 1 - (tip.y - this.beamTop) / (this.beamBottom - this.beamTop);
+    this.made['harp-notes']++;
     this.plucked.push({ note, force, bright: clamp(height, 0, 1), delay });
   }
 

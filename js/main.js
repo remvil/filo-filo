@@ -73,11 +73,15 @@ function show(on) {
   $('needCamera').hidden = cameraOn;
   if (on && cameraOn) { setHead(true); setMouth(true); }
   fit();
+  if (on && !waited) { waited = true; stats.count(`wait:${span((performance.now() - openedAt) / 1000, [5, 15, 30, 60, 180])}`); }
   if (on) { stats.count(cameraOn ? 'input:camera' : byTouch ? 'input:fingers' : 'input:mouse'); stats.start(); } else stats.stop();
   if (on && !scene.strings.length) menu.examples();
 }
 const menu = setupMenu(scene, { onLoad() { audio.restart(); setMode(scene.mode); } });
-const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const was = nodded; nodded = false; return was; } });
+const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const was = nodded; nodded = false; return was; }, cameraOn: () => cameraOn });
+const openedAt = performance.now();
+const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
+let waited = false;
 
 $('goMouse').onclick = () => { ensureAudio(); show(true); };
 
@@ -90,7 +94,9 @@ $('goCam').onclick = async () => {
     await tracker.start();
     video.hidden = $('tint').hidden = false;
     note.textContent = 'Carico il riconoscimento delle mani (circa 20 MB, solo la prima volta)…';
+    const asked = performance.now();
     await tracker.load();
+    stats.count(`load:${span((performance.now() - asked) / 1000, [2, 5, 10, 20, 40])}`);
     cameraOn = true;
     stats.count('camera:on');
     show(true);
