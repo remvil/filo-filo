@@ -1,0 +1,44 @@
+# Mappa del codice
+
+Per gli agent. Una riga per fatto. Si aggiorna quando cambiano file o contratti.
+
+## Flusso di un fotogramma (`frame()` in `js/main.js`)
+`tracker.tracks` (mani) → `handUI.update` (toglie le mani che premono pulsanti) → `scene.update(pointers, now)` → `audio.sync(scene, head)` → `paintStage`.
+Mouse e dita entrano in `scene.update` come puntatori, uguali alle mani.
+Il riconoscimento gira a parte, in `tracker.run()`.
+
+## File
+| File | Compito | Dipende da DOM / audio |
+|---|---|---|
+| `js/scene.js` | stato e logica: fili, moduli, modi, giro di accordi, gesti ripetuti | no: si prova da solo |
+| `js/scales.js`, `js/waves.js` | scale e calamita; forme d'onda, note, Hz | no |
+| `js/modules.js` | elenco dei moduli (filtri, inviluppo, onda, vibrato, impulso, eco, batteria) e ritmi | no |
+| `js/templates.js` | esempi pronti e «sorpresa» | no |
+| `js/body.js` | da punti di mano e viso a polso, dita, bocca, testa, cenni | no |
+| `js/tracking.js` | webcam e MediaPipe, filtro One Euro, pizzico, abbinamento delle mani | DOM |
+| `js/audio.js` | voci, filtri, eco, talk box, batteria, orologio | Web Audio |
+| `js/draw.js` | tutto il disegno su canvas (`Painter`) | canvas |
+| `js/hand-ui.js` | premere i pulsanti HTML pizzicando | DOM |
+| `js/menu.js` | pannello Menu: esempi, scala e tempo, viso e audio | DOM |
+| `js/main.js` | collega tutto, avvio, uscita, schermo intero, ciclo | DOM |
+| `js/usage.js` | cosa si conta, `VERSION` | DOM |
+| `js/stats.js` | client di `app-stats`, copiato e uguale per più app: non modificarlo qui | DOM |
+| `index.html` | pagina, stili e testi | |
+| `test/scene.test.mjs` | test di logica, `node:test` | |
+
+## Contratti
+- **Puntatore:** `{ id, x, y, down, turn?, spread?, tip? }` in pixel dello schermo, già specchiato. `id`: `handN`, `mouse`, `touch…`.
+- **Nota:** numero MIDI, anche con decimali. `target` è la nota esatta, `note` quella che suona.
+- **Filo:** `x, y, half` (lunghezza = volume), `morph` (forma d'onda), `twist` (wah del polso), `notes[4]` (una per accordo del giro).
+- **Modulo:** `a` e `b` da 0 a 1 (giro e lunghezza del braccio); `values(a, b)` li traduce in valori sonori.
+- **Modi:** `scene.mode` è `build`, `play` (theremin) o `harp`.
+- **Tempo:** lo tiene l'orologio audio; `scene.beat` arriva da `audio.beat(scene)`.
+- **Dalla console e nei test nel browser:** `window.filo = { scene, tracker, audio }`.
+
+## Limiti attuali
+- 2 mani (`maxNumHands`) e 1 viso (`maxNumFaces`) in `tracking.js`; 8 fili (`MAX_STRINGS`) in `scene.js`.
+- Schermo piccolo: lato corto sotto 540 px (`scene.small`).
+
+## Dove si scontrano due lavori paralleli
+Quasi ogni novità tocca `main.js` e `index.html`. Chi lavora in parallelo mette il codice nuovo in un file suo e lascia lì solo il collegamento.
+Due issue che cambiano entrambe `scene.js` o `tracking.js` si fanno una dopo l'altra.
