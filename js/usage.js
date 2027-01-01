@@ -8,7 +8,7 @@ try { ({ createStats } = await import('./stats.js')); } catch {
   createStats = () => ({ available: false, on: false, set: nothing, start: nothing, stop: nothing, count: nothing, watch: nothing, follow: nothing, during: nothing });
 }
 
-const VERSION = '1.2';
+const VERSION = '1.3';
 const STATS_URL = 'https://app-stats.remvil-apps.workers.dev/session';   // empty: nothing is sent
 
 const NOTES = ['do', 'do-diesis', 're', 're-diesis', 'mi', 'fa', 'fa-diesis', 'sol', 'sol-diesis', 'la', 'la-diesis', 'si'];
@@ -23,6 +23,7 @@ export function setupUsage(scene, tracker, { mix, tempo, cameraOn }) {
   const panel = () => !!document.body.dataset.panel;
   stats.during('seconds', () => (panel() ? 'menu' : scene.mode));
   stats.during('hands', () => (cameraOn() ? tracker.tracks.length : null));
+  stats.during('people', () => (cameraOn() && tracker.faces.length ? (tracker.duo ? 'two' : 'one') : null));
   stats.follow('scale', () => (chosen() ? scene.scale.id : null));
   stats.follow('root', () => (chosen() ? NOTES[scene.root] : null));
   stats.follow('tempo', () => chosen() && `${Math.floor(scene.bpm / 20) * 20}-${Math.floor(scene.bpm / 20) * 20 + 19}`);
@@ -58,7 +59,7 @@ export function setupUsage(scene, tracker, { mix, tempo, cameraOn }) {
   const release = navigator.userAgent.match(/(?:Edg|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/);
   if (release) stats.count(`release:${release[0].split('/')[0].toLowerCase().replace('version', 'safari')}-${release[1]}`);
 
-  const BUTTONS = ['run', 'round', 'rec', 'clear', 'menuBtn', 'full', 'stop', 'mute', 'mouth', 'head', 'nod', 'tab-examples', 'tab-tuning', 'tab-body'];
+  const BUTTONS = ['run', 'round', 'rec', 'clear', 'menuBtn', 'full', 'stop', 'mute', 'solo', 'mouth', 'head', 'nod', 'tab-examples', 'tab-tuning', 'tab-body'];
   document.addEventListener('click', e => { const id = e.target.closest?.('button')?.id; if (BUTTONS.includes(id)) stats.count(`button:${id.toLowerCase()}`); }, true);
   for (const m of scene.modules) stats.watch(`module:${m.id}`, () => scene.heldParts(m).length);   // moved by hand
   gesture('string', () => scene.strings.some(s => scene.heldParts(s).length));

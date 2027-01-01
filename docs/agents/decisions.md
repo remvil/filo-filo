@@ -14,6 +14,8 @@ Una riga ciascuna: cosa e perché. Non rimetterle in discussione senza una richi
 - Il filtro del polso si chiude girando da entrambi i lati: c'è sempre una via di ritorno.
 - La batteria salta talk box ed eco: il ritmo resta fermo qualunque cosa faccia il viso.
 - Le mani si abbinano per posizione, non per destra/sinistra: l'etichetta si inverte quando si toccano.
+- Due persone: si attiva da sé quando entra un secondo viso; «Solo io» nel menu segue una persona sola.
+- In due si guardano le metà dell'immagine separatamente: intera, il modello non vede le mani piccole. Mai cambiare `maxNumHands` a modello avviato: perde le mani per secondi.
 
 ## Interfaccia
 - I pulsanti si premono pizzicando e tenendo fermo circa mezzo secondo: una mano che passa non preme nulla.

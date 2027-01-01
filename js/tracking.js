@@ -2,6 +2,7 @@
 // Output is in stage pixels, already mirrored like the picture on screen.
 
 import { handPose, turnBetween, fingersOpen, mouthShape, headPose, headGesture } from './body.js';
+import { People } from './people.js';
 
 const PINCH_ON = 0.30, PINCH_OFF = 0.46;   // thumb-index gap over palm size
 const KEEP_MS = 280;                        // survive short tracking dropouts
@@ -24,22 +25,37 @@ const STILL_HEAD = { echo: 0, bend: 0, shine: 0 };
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// A hand right in the middle is seen in both halves.
+// Points go from 0 to 1 both ways, so the width has to be stretched back before measuring.
+export function sameHand(a, b, aspect) {
+  const far = (p, q) => Math.hypot((p.x - q.x) * aspect, p.y - q.y);
+  return far(a[9], b[9]) < far(a[0], a[9]) * 0.5;
+}
+
 export class Tracker {
   constructor(video, stageSize) {
     this.video = video;
     this.stageSize = stageSize;    // () => ({ w, h })
-    this.tracks = [];              // hands seen so far
-    this.face = null;
-    this.faceMiss = 0;
-    this.mouth = null;             // { open, wide } while a face is seen
-    this.watchMouth = false;       // read the face more often
+    this.people = new People();    // one player, or two
+    this.all = [];                 // every hand in the picture
+    this.tracks = [];              // hands of who is playing
+    this.watchMouth = false;       // read the faces more often
     this.watchHead = false;
-    this.pose = null;              // raw head pose, for nodding
-    this.head = { ...STILL_HEAD };   // echo, bend, shine
-    this.restHead();
+    this.canShare = true;          // two players allowed: not on a phone, where they would not fit
+    this.looked = [0, 1];
+    this.halves = null;            // with two players, one model for each half of the picture
     this.running = false;
     this.nextId = 1;
   }
+
+  get duo() { return this.people.duo; }
+  get mouth() { return this.people.mouth?.mouth || null; }          // { open, wide } while that face is seen
+  get head() { return this.people.head?.head || STILL_HEAD; }       // echo, bend, shine
+  get pose() { return this.people.head?.pose || null; }             // raw head pose, for nodding
+  get rest() { return this.people.head?.rest || null; }
+  get face() { return this.people.mouth?.face || null; }
+  get headFace() { return this.people.head?.face || null; }
+  get faces() { return this.people.playing.map(p => p.face).filter(Boolean); }
 
   async start() {
     this.stream = await navigator.mediaDevices.getUserMedia({
@@ -51,15 +67,62 @@ export class Tracker {
 
   async load() {
     if (this.hands) return;
-    const hands = new window.Hands({ locateFile: f => new URL('lib/hands/' + f, document.baseURI).href });
-    hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
-    hands.onResults(r => this.onHands(r.multiHandLandmarks || []));
+    const hands = await this.handModel(2);
     const face = new window.FaceMesh({ locateFile: f => new URL('lib/mesh/' + f, document.baseURI).href });
-    face.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-    face.onResults(r => this.onFace(r.multiFaceLandmarks?.[0]));
-    await hands.initialize();
+    face.setOptions({ maxNumFaces: 2, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    face.onResults(r => this.onFaces((r.multiFaceLandmarks || []).slice(0, this.canShare ? 2 : 1)));
     await face.initialize();
     this.hands = hands; this.faceModel = face;
+  }
+
+  // Returns a function: picture -> hands found in it.
+  async handModel(count, sure = 0.6) {
+    const m = new window.Hands({ locateFile: f => new URL('lib/hands/' + f, document.baseURI).href });
+    m.setOptions({ maxNumHands: count, modelComplexity: 1, minDetectionConfidence: sure, minTrackingConfidence: 0.5 });
+    let found = [];
+    m.onResults(r => { found = r.multiHandLandmarks || []; });
+    await m.initialize();
+    return async image => { await m.send({ image }); return found; };
+  }
+
+  // Two players sit further back, and the model does not see small hands in a wide picture. So each half is
+  // looked at on its own, by its own model: there a hand is almost twice as big. The models are made when a second
+  // face shows up, and the first one goes on until they are ready, so that no hand is ever lost.
+  async makeHalves() {
+    const halves = [];
+    for (const side of [0, 1]) {
+      const canvas = document.createElement('canvas'), look = await this.handModel(4, 0.5);
+      halves.push({ side, look, canvas, g: canvas.getContext('2d') });
+      await this.lookAt(halves[side]);                 // the first time is slow: better now than while playing
+      await new Promise(requestAnimationFrame);
+    }
+    this.halves = halves;
+  }
+
+  async lookAt({ side, look, canvas, g }) {
+    const { videoWidth: vw, videoHeight: vh } = this.video, w = Math.round(vw * 0.65), x = side ? vw - w : 0;
+    if (canvas.width !== w || canvas.height !== vh) { canvas.width = w; canvas.height = vh; }
+    g.drawImage(this.video, x, 0, w, vh, 0, 0, w, vh);
+    const hands = (await look(canvas)).map(hand => hand.map(p => ({ x: (x + p.x * w) / vw, y: p.y, z: p.z * w / vw })));
+    // A hand cut by the edge hides the one next to it. So the halves overlap a lot, which keeps the cut far from
+    // the middle, and each one answers only for the hands on its side.
+    return hands.filter(hand => (side ? hand[9].x > 0.485 : hand[9].x < 0.515));
+  }
+
+  async findHands(frame) {
+    const share = this.people.hands > 2;
+    if (this.people.list.length > 1 && this.canShare) this.making ||= this.makeHalves().catch(e => console.error(e));
+    this.looked = [0, 1];          // the halves of the picture looked at in this turn
+    if (!share || !this.halves) return this.hands(this.video);
+    const found = [], aspect = this.video.videoWidth / this.video.videoHeight, turn = this.cost > 30 ? [this.halves[frame % 2]] : this.halves;
+    this.looked = turn.map(half => half.side);
+    // On a slow computer the two halves take turns.
+    for (const half of turn) {
+      const began = performance.now();
+      for (const hand of await this.lookAt(half)) if (!found.some(h => sameHand(h, hand, aspect))) found.push(hand);
+      this.cost = (this.cost ?? 15) * 0.9 + (performance.now() - began) * 0.1;
+    }
+    return found;
   }
 
   async run(onError) {
@@ -70,7 +133,8 @@ export class Tracker {
       if (v.readyState >= 2 && v.currentTime !== lastTime) {
         lastTime = v.currentTime;
         try {
-          await this.hands.send({ image: v });
+          const found = await this.findHands(frame);
+          if (this.running) this.onHands(found);
           if (frame++ % (this.watchMouth ? 2 : this.watchHead ? 3 : 6) === 0) await this.faceModel.send({ image: v });
         } catch (e) { this.running = false; onError(e); return; }
       }
@@ -82,12 +146,11 @@ export class Tracker {
     this.running = false;
     this.stream?.getTracks().forEach(t => t.stop());
     this.video.srcObject = null;
-    this.tracks = []; this.face = this.mouth = null; this.head = { ...STILL_HEAD }; this.pose = null;
-    this.restHead();
+    this.tracks = []; this.all = []; this.people.clear(); this.people.alone = false;
   }
 
-  // Learn again which way the player faces: the camera is often off to one side.
-  restHead() { this.rest = null; this.restSamples = []; }
+  // Learn again which way the players face: the camera is often off to one side.
+  restHead() { for (const p of this.people.list) { p.rest = null; p.restSamples = []; } }
 
   // Same crop as CSS object-fit: cover, then mirrored.
   toStage(p) {
@@ -106,7 +169,7 @@ export class Tracker {
     });
     // Match by position, not by left/right label, which can flip when hands meet.
     const pairs = [];
-    this.tracks.forEach(t => found.forEach(f => pairs.push([gap(t.raw, f), t, f])));
+    this.all.forEach(t => found.forEach(f => pairs.push([gap(t.raw, f), t, f])));
     pairs.sort((a, b) => a[0] - b[0]);
     const doneT = new Set(), doneF = new Set();
     for (const [d, t, f] of pairs) {
@@ -118,9 +181,12 @@ export class Tracker {
       if (doneF.has(f)) continue;
       const t = { id: 'hand' + this.nextId++, fx: new OneEuro(), fy: new OneEuro(), down: false, seen: now - 16 };
       this.apply(t, f, now);
-      this.tracks.push(t);
+      this.all.push(t);
     }
-    this.tracks = this.tracks.filter(t => now - t.seen < KEEP_MS);
+    // A hand is gone when its half was looked at and it was not there.
+    const half = t => (t.raw.x < this.stageSize().w / 2 ? 1 : 0);      // the stage is mirrored
+    this.all = this.all.filter(t => now - t.seen < KEEP_MS || (!this.looked.includes(half(t)) && now - t.seen < Math.max(400, this.cost * 6)));
+    this.tracks = this.all.filter(t => this.people.follows(t));
   }
 
   apply(t, f, now) {
@@ -141,27 +207,38 @@ export class Tracker {
     t.tipX ??= new OneEuro(); t.tipY ??= new OneEuro();
     t.tip = { x: t.tipX.next(f.pts[8].x, dt), y: t.tipY.next(f.pts[8].y, dt) };   // for the harp
     t.ratio = f.ratio;
+    this.people.own(t, { wrist: f.pts[0], knuckle: f.pts[9] }, now);
     t.down = f.ratio < (t.down ? PINCH_OFF : PINCH_ON);
   }
 
-  onFace(points) {
-    if (!points) { if (++this.faceMiss > 4) { this.face = this.mouth = this.pose = null; this.head = { ...STILL_HEAD }; } return; }
-    this.faceMiss = 0;
-    const p = i => this.toStage(points[i]), top = p(10), chin = p(152);
+  onFaces(list) {
+    const now = performance.now();
+    const faces = list.map(points => {
+      const top = this.toStage(points[10]), chin = this.toStage(points[152]);
+      return { points, x: (top.x + chin.x) / 2, y: (top.y + chin.y) / 2, r: gap(top, chin) * 0.66 };
+    });
+    this.people.see(faces, now).forEach((person, i) => this.read(person, faces[i]));
+    for (const p of this.people.list) if (!this.people.visible(p, now)) { p.face = p.mouth = p.pose = null; p.head = { ...STILL_HEAD }; }
+  }
+
+  // Mouth and head of one person.
+  read(who, { points, x, y, r }) {
+    const p = i => this.toStage(points[i]);
     const pick = Object.fromEntries([10, 13, 14, 33, 78, 105, 152, 159, 263, 308, 334, 386].map(i => [i, p(i)]));
-    const now = mouthShape(pick), was = this.mouth || now;
-    this.mouth = { open: was.open + (now.open - was.open) * 0.6, wide: was.wide + (now.wide - was.wide) * 0.4 };
-    const pose = this.pose = headPose(pick);
-    if (this.rest === null) {
-      this.restSamples.push(pose);
-      if (this.restSamples.length >= 12) {
-        const middle = key => this.restSamples.map(q => q[key]).sort((a, b) => a - b)[6];
-        this.rest = { turn: middle('turn'), tilt: middle('tilt'), brow: middle('brow') };
+    const now = mouthShape(pick), was = who.mouth || now;
+    who.mouth = { open: was.open + (now.open - was.open) * 0.6, wide: was.wide + (now.wide - was.wide) * 0.4 };
+    who.head ||= { ...STILL_HEAD };
+    const pose = who.pose = headPose(pick);
+    if (!who.rest) {
+      (who.restSamples ||= []).push(pose);
+      if (who.restSamples.length >= 12) {
+        const middle = key => who.restSamples.map(q => q[key]).sort((a, b) => a - b)[6];
+        who.rest = { turn: middle('turn'), tilt: middle('tilt'), brow: middle('brow') };
       }
     } else {
-      const now = headGesture(pose, this.rest);
-      for (const key in now) this.head[key] += (now[key] - this.head[key]) * 0.35;
+      const moved = headGesture(pose, who.rest);
+      for (const key in moved) who.head[key] += (moved[key] - who.head[key]) * 0.35;
     }
-    this.face = { x: (top.x + chin.x) / 2, y: (top.y + chin.y) / 2, r: gap(top, chin) * 0.66, lips: LIPS.map(p), tilt: pose.tilt };
+    who.face = { x, y, r, lips: LIPS.map(p), tilt: pose.tilt };
   }
 }

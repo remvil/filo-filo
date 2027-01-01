@@ -69,7 +69,8 @@ function show(on) {
   $('homeTip').hidden = true;
   stayAwake(on);
   if (on && !history.state?.playing) history.pushState({ playing: true }, '');
-  for (const id of ['mouth', 'head', 'nod']) $(id).disabled = !cameraOn;
+  setAlone(false);
+  for (const id of ['solo', 'mouth', 'head', 'nod']) $(id).disabled = !cameraOn;
   $('needCamera').hidden = cameraOn;
   if (on && cameraOn) { setHead(true); setMouth(true); }
   fit();
@@ -92,6 +93,7 @@ $('goCam').onclick = async () => {
   try {
     note.textContent = 'Chiedo il permesso per la telecamera. Se la pagina si ricarica, premi di nuovo il pulsante.';
     await tracker.start();
+    tracker.canShare = !scene.small;
     video.hidden = $('tint').hidden = false;
     note.textContent = 'Carico il riconoscimento delle mani (circa 20 MB, solo la prima volta)…';
     const asked = performance.now();
@@ -131,6 +133,22 @@ function setMouth(on) {
   $('mouth').setAttribute('aria-pressed', on);
 }
 $('mouth').onclick = () => setMouth(!mouthOn);
+// Two people can play together. "Alone" follows one only: whoever pressed the button, if it was a hand.
+function setAlone(on) {
+  const { people, all } = tracker;
+  if (on) people.keep(all.find(h => h.id === handUI.by)?.owner);
+  people.alone = on;
+  $('solo').setAttribute('aria-pressed', on);
+}
+$('solo').onclick = () => setAlone(!tracker.people.alone);
+let wasDuo = false, news = '', newsUntil = 0;
+function watchDuo(t) {
+  if (tracker.duo === wasDuo) return;
+  wasDuo = tracker.duo;
+  scene.maxLeads = wasDuo ? 4 : 2;
+  news = wasDuo ? 'Ora siete in due: chi è a sinistra usa la bocca, chi è a destra la testa' : 'Di nuovo una persona sola';
+  newsUntil = t + (wasDuo ? 7000 : 2500);
+}
 function setNods(on) {
   nods = on ? new NodTempo() : null;
   tracker.watchHead = headOn || on;
@@ -210,6 +228,7 @@ canvas.onpointerleave = e => { if (!mouse.down) mouse.over = false; };
 const t0Harp = () => scene.beamHits.size > 6;   // by now the player knows how the harp works
 function hint() {
   if (document.body.dataset.panel) return '';
+  if (cameraOn && performance.now() < newsUntil) return news;
   const hands = tracker.tracks;
   if (scene.mode === 'play') {
     if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre suoni: si muove il filtro`;
@@ -262,11 +281,11 @@ function paintStage(t) {
 
   const hover = build && [...tracker.tracks.filter(h => !h.down), ...(mouse.over && !mouse.down ? [mouse] : [])].map(p => scene.pick(p));
   const isHot = item => build && hover.some(h => h?.item === item);
-  const face = tracker.face, count = new Map();
-  if (face) painter.face(face);
-  if (face && headOn) painter.headSigns(face, tracker.head, phase);
-  if (face && nods) painter.nodded(face, t - nods.beat);
-  if (face && mix && tracker.mouth) painter.lips(face, tracker.mouth, mix);
+  const { headFace, faces } = tracker, face = tracker.face || headFace, count = new Map();
+  faces.forEach(f => painter.face(f));
+  if (headFace && headOn) painter.headSigns(headFace, tracker.head, phase);
+  if (headFace && nods) painter.nodded(headFace, t - nods.beat);
+  if (tracker.face && mix && tracker.mouth) painter.lips(tracker.face, tracker.mouth, mix);
   for (const s of [...strings, ...leads]) {
     const glow = audio.glow(s.id), { first, modules: chain, wires } = scene.routeOf(s);
     for (const [a, b] of wires) painter.wire(a, b);
@@ -293,6 +312,7 @@ function frame() {
   if (!still.matches) phase += dt * .9;
   painter.begin(scene.w, scene.h); top.begin(scene.w, scene.h);
   if (playing) {
+    watchDuo(t);
     const hands = tracker.tracks;
     const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), t);
     scene.beat = audio.beat(scene);
@@ -307,7 +327,7 @@ function frame() {
     paintStage(t);
     paintTransport();
     wahSeen ||= [...scene.strings, ...scene.leads].some(s => scene.tone(s) < .8);
-    for (const h of hands) top.hand(h, !h.down && !document.body.dataset.panel && scene.pick(h));
+    for (const h of hands) top.hand(h, !h.down && !document.body.dataset.panel && scene.pick(h), tracker.duo && h.owner === tracker.people.right ? '#63c7b8' : undefined);
     canvas.style.cursor = mouse.down ? 'grabbing' : scene.pick({ ...mouse, id: 'mouse' }) ? 'grab' : 'crosshair';
     const undo = !scene.strings.length && !!scene.saved;
     if ($('clear').dataset.undo !== String(undo)) {

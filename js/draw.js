@@ -311,15 +311,15 @@ export class Painter {
     g.strokeStyle = color(0); g.lineWidth = 6; g.stroke();
   }
 
-  hand(t, hot) {
+  hand(t, hot, ink = CREAM) {
     const g = this.g;
-    g.strokeStyle = CREAM + '70'; g.lineWidth = 2;
+    g.strokeStyle = ink + (ink === CREAM ? '70' : 'c0'); g.lineWidth = 2;
     for (const line of BONES) {
       g.beginPath(); line.forEach(i => g.lineTo(t.pts[i].x, t.pts[i].y)); g.stroke();
     }
     if (t.down) this.disc(t.x, t.y, 13, '#ff5a36', CREAM);
     else {
-      this.disc(t.pts[4].x, t.pts[4].y, 6, CREAM); this.disc(t.pts[8].x, t.pts[8].y, 6, CREAM);
+      this.disc(t.pts[4].x, t.pts[4].y, 6, ink); this.disc(t.pts[8].x, t.pts[8].y, 6, ink);
       this.disc(t.x, t.y, hot ? 28 : 5, hot ? null : '#ff5a36', CREAM, hot ? 3 : 2);
     }
   }

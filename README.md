@@ -23,6 +23,7 @@ Il video non lascia il computer: mani e viso sono riconosciuti nel browser.
 | «Ripeti gesti», poi muovi un braccio o il polso | Il movimento si ripete a tempo; riprendilo per fermarlo |
 | «Arpa», poi passa gli indici tra i raggi | Pizzica le note della scala |
 | Senza telecamera: mouse, oppure le dita sullo schermo | Stessi gesti; ogni dito vale per sé |
+| Entra un'altra persona | Si suona in due, con quattro mani: a chi sta a sinistra la bocca, a chi sta a destra la testa. «Solo io», in Menu > Viso e audio, segue una persona sola |
 | Pizzica un pulsante e tieni mezzo secondo | Lo preme; un passaggio veloce non fa nulla |
 | Apri la bocca | Apre il filtro, come un talk box |
 

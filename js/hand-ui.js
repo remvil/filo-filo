@@ -9,7 +9,9 @@ const AIM_MS = 130;     // closing the fingers moves the point: use where it was
 function flash(el) { el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 220); }
 
 export class HandUI {
-  constructor() { this.state = new Map(); this.lastClick = 0; }
+  constructor() { this.state = new Map(); this.lastClick = 0; this.by = null; }   // by: the hand pressing a button right now
+
+  press(el, id) { this.by = id; el.click(); this.by = null; }
 
   target(p, panel) {
     let best = null;
@@ -46,7 +48,7 @@ export class HandUI {
           // A hand must have been seen open first, so a tracking dropout never clicks twice.
           if (el && was.open && now - this.lastClick > REPEAT_MS) {
             this.lastClick = now;
-            el.click();
+            this.press(el, p.id);
             flash(el);
           }
         }
@@ -56,7 +58,7 @@ export class HandUI {
         if (Math.hypot(p.x - x, p.y - y) > STILL) {           // it was a gesture, not a press: give the hand back
           st.wait = null; st.captured = false;
           free.push(p);
-        } else if (done >= 1) { st.wait = null; button.click(); flash(button); }
+        } else if (done >= 1) { st.wait = null; this.press(button, p.id); flash(button); }
         else { button.style.setProperty('--hold', `${Math.round(done * 100)}%`); waiting.add(button); }
       }
       st.aims.push({ t: now, el: here });

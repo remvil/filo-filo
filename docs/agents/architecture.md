@@ -16,6 +16,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/templates.js` | esempi pronti e «sorpresa» | no |
 | `js/body.js` | da punti di mano e viso a polso, dita, bocca, testa, cenni | no |
 | `js/tracking.js` | webcam e MediaPipe, filtro One Euro, pizzico, abbinamento delle mani | DOM |
+| `js/people.js` | chi suona: uno o due, ruoli (sinistra bocca, destra testa), di chi è ogni mano, «Solo io» | no |
 | `js/audio.js` | voci, filtri, eco, talk box, batteria, orologio | Web Audio |
 | `js/draw.js` | tutto il disegno su canvas (`Painter`) | canvas |
 | `js/hand-ui.js` | premere i pulsanti HTML pizzicando | DOM |
@@ -36,7 +37,8 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 - **Dalla console e nei test nel browser:** `window.filo = { scene, tracker, audio }`.
 
 ## Limiti attuali
-- 2 mani (`maxNumHands`) e 1 viso (`maxNumFaces`) in `tracking.js`; 8 fili (`MAX_STRINGS`) in `scene.js`.
+- Una persona: 2 mani, un modello sull'immagine intera. Due persone: 4 mani, un modello per ciascuna metà dell'immagine (`makeHalves`), creato quando compare un secondo viso. Su schermo piccolo sempre una persona (`canShare`).
+- 8 fili (`MAX_STRINGS`) in `scene.js`.
 - Schermo piccolo: lato corto sotto 540 px (`scene.small`).
 
 ## Dove si scontrano due lavori paralleli

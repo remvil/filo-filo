@@ -49,6 +49,7 @@ class StringItem {
 export class Scene {
   constructor() {
     this.strings = [];
+    this.maxLeads = 2;           // four with two players
     this.leads = [];             // theremin voices, alive while a hand pinches
     this.modules = MODULES.map((m, i) => ({ ...m, slot: i, docked: true, x: 0, y: 0 }));
     this.mode = 'build';         // or 'play' (theremin) or 'harp'
@@ -268,7 +269,9 @@ export class Scene {
     if (this.strings.length >= MAX_STRINGS) return;
     const free = pointers.filter(p => p.down && !byFinger(p.id) && p.x > this.tray && !this.holds.has(p.id));
     if (free.length < 2) return;
-    const [a, b] = free[0].x <= free[1].x ? free : [free[1], free[0]];
+    // The two closest hands: with two players, one each will do, and the string is stretched between them.
+    const pairs = free.flatMap((p, i) => free.slice(i + 1).map(q => (p.x <= q.x ? [p, q] : [q, p])));
+    const [a, b] = pairs.reduce((best, pair) => (dist(...pair) < dist(...best) ? pair : best));
     if (dist(a, b) > this.unit * 0.24) return;
     this.pending.delete(a.id); this.pending.delete(b.id);
     this.draft = { ids: [a.id, b.id], a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, string: null };
@@ -475,7 +478,7 @@ export class Scene {
   // ---- theremin: height is pitch, left to right is timbre
 
   startLead(p) {
-    if (this.leads.filter(l => l.by).length >= 2) return;
+    if (this.leads.filter(l => l.by).length >= this.maxLeads) return;
     const lead = { id: this.nextId++, lead: true, by: p.id, half: this.newHalf * 0.7, twist: 0, spread: 0.5, grip: { turn: p.turn || 0, twist: 0 }, angle: 0, baseAngle: 0, trail: [], log: [] };
     this.leads.push(lead);
     this.moveLead(lead, p);
