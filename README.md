@@ -42,4 +42,8 @@ npm test
 - `js/modules.js`, `js/templates.js` moduli ed esempi
 - `js/draw.js`, `js/menu.js`, `js/hand-ui.js`, `js/main.js` interfaccia
 
-`lib/` contiene [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands e Face Mesh di Google, licenza Apache 2.0.
+`lib/` contiene [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands e Face Mesh di Google, licenza [Apache 2.0](lib/LICENSE).
+
+## Licenza
+
+Copyright (C) 2026 remvil. Filo Filo è software libero con licenza [GPL-3.0-or-later](LICENSE): si può usare, studiare, modificare e ridistribuire alle stesse condizioni. Nessuna garanzia.
