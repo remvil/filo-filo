@@ -24,7 +24,8 @@ Una riga ciascuna: cosa e perché. Non rimetterle in discussione senza una richi
 
 ## Lingua
 - Italiano se il browser è in italiano, altrimenti inglese; si cambia solo dalla schermata iniziale e la scelta resta nel browser.
-- `index.html` è scritta in italiano (ricerca e anteprime) e viene tradotta all'avvio; un test la tiene uguale a `js/i18n.js`.
+- `index.html` è scritta in italiano e viene tradotta all'avvio; un test la tiene uguale a `js/i18n.js`.
+- L'anteprima del link (meta `og:` e `icons/preview.png`) è in inglese: è uguale per tutti.
 - Nomi di scale, moduli ed esempi non stanno nei dati: si ricavano dall'`id`.
 
 ## Statistiche
