@@ -44,6 +44,8 @@ npm test
 
 `lib/` contiene [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands e Face Mesh di Google, licenza [Apache 2.0](lib/LICENSE).
 
+`fonts/` contiene il carattere [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk), licenza [SIL OFL 1.1](fonts/OFL.txt).
+
 ## Licenza
 
 Copyright (C) 2026 remvil. Filo Filo è software libero con licenza [GPL-3.0-or-later](LICENSE): si può usare, studiare, modificare e ridistribuire alle stesse condizioni. Nessuna garanzia.

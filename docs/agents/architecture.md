@@ -25,6 +25,8 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/usage.js` | cosa si conta, `VERSION` | DOM |
 | `js/stats.js` | client di `app-stats`, copiato e uguale per più app: non modificarlo qui | DOM |
 | `index.html` | pagina, stili e testi | |
+| `fonts/` | carattere Familjen Grotesk (latin e latin-ext) con la sua licenza | |
+| `icons/preview.png` | immagine dell'anteprima del link, 1200×630 | |
 | `test/scene.test.mjs` | test di logica, `node:test` | |
 
 ## Contratti
