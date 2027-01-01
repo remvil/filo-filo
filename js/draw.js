@@ -2,6 +2,7 @@
 import { sample, color, WAVES, noteName } from './waves.js';
 import { TURN, HOLD_MS } from './scene.js';
 import { inScale } from './scales.js';
+import { t, num } from './i18n.js';
 import { ARC, ARC_START, BODY, FILTER_CENTS } from './modules.js';
 
 const CREAM = '#fff1d6', DARK = '#2a1410', TEAL = '#63c7b8';
@@ -106,7 +107,7 @@ export class Painter {
       const up = -Math.PI / 2, to = up + bend * .9, r = f.r + 10;
       g.globalAlpha = 1;
       g.beginPath(); g.arc(f.x, f.y, r, Math.min(up, to), Math.max(up, to)); g.strokeStyle = '#ffd14d'; g.lineWidth = 9; g.stroke();
-      const semis = (bend * 2).toFixed(1).replace('.', ',').replace('-', '−');
+      const semis = num(bend * 2, 1).replace('-', '−');
       this.text(`${bend > 0 ? '+' : ''}${semis}`, f.x + Math.cos(to) * (r + 34), f.y + Math.sin(to) * (r + 34), 22, '#ffd14d');
     }
     if (shine > .02) {
@@ -208,12 +209,12 @@ export class Painter {
     const tx = steep ? s.x + (s.x > 280 ? -1 : 1) * (big ? 130 : 48) : s.x;
     const up = s.y > 150, gap = 30 + (big ? 48 : 12);
     const ty = steep ? s.y - (big ? 14 : 0) : up ? s.y - gap : s.y + gap - (big ? 22 : 0);
-    if (mid && s.x < scene.tray * .8) return this.text('Lascia per togliere', scene.tray + 8, s.y - 48, 20, CREAM, 'left');
-    if (closing) return this.text('Lascia per togliere', tx, ty, 20);
+    if (mid && s.x < scene.tray * .8) return this.text(t('stage.remove'), scene.tray + 8, s.y - 48, 20, CREAM, 'left');
+    if (closing) return this.text(t('stage.remove'), tx, ty, 20);
     if (!big) return this.text(noteName(s.target), tx, ty, 20, col);
-    const cents = Math.round((s.note - s.target) * 100), wah = tone < .995 ? `, filtro ${Math.round(tone * 100)}%` : '';
+    const cents = Math.round((s.note - s.target) * 100), wah = tone < .995 ? `, ${t('stage.filter', { n: Math.round(tone * 100) })}` : '';
     this.text(noteName(s.target) + (Math.abs(cents) > 2 ? ` ${cents > 0 ? '+' : '−'}${Math.abs(cents)}` : ''), tx, ty, 42, col);
-    this.text(`${scene.hz(s).toFixed(1).replace('.', ',')} Hz, ${WAVES[Math.round(s.morph)].name.toLowerCase()}${wah}`, tx, ty + 32, 16, CREAM, 'center', 500);
+    this.text(`${num(scene.hz(s), 1)} Hz, ${t(`wave.${WAVES[Math.round(s.morph)].id}`).toLowerCase()}${wah}`, tx, ty + 32, 16, CREAM, 'center', 500);
   }
 
   // The four waveforms sit where the held end must point to select them.
@@ -280,13 +281,13 @@ export class Painter {
     this.repeat(m.x, m.y, body + 18, loop);
     this.disc(m.x, m.y, r, held.includes('mid') ? CREAM : TEAL, hot ? CREAM : DARK, 4);
     this.symbol(m.id, m.x, m.y, r * .5);
-    if (m.docked) return scene.small || this.text(m.name, m.x, m.y + r + 11, 13, CREAM, 'center', 500);
+    if (m.docked) return scene.small || this.text(t(`module.${m.id}`), m.x, m.y + r + 11, 13, CREAM, 'center', 500);
     const v = m.label(m.values(m.a, m.b));
-    const label = on || hot ? `${m.name}, ${v}` : m.name;
+    const name = t(`module.${m.id}`), label = on || hot ? `${name}, ${v}` : name;
     g.font = `700 ${Math.max(11, 16 * this.k)}px "Familjen Grotesk", system-ui, sans-serif`;
     const half = g.measureText(label).width / 2 + 6;     // keep the name on the screen
     this.text(label, Math.max(half, Math.min(scene.w - half, m.x)), m.y + body + 27, 16, links || on ? CREAM : '#d9b8a4');
-    if (on && !links && !m.solo) this.text('Avvicinalo a un filo o a un altro modulo', m.x, m.y + body + 48, 15, CREAM, 'center', 500);
+    if (on && !links && !m.solo) this.text(t('stage.closer'), m.x, m.y + body + 48, 15, CREAM, 'center', 500);
   }
 
   tray(scene, dropping) {

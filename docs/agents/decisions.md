@@ -22,5 +22,10 @@ Una riga ciascuna: cosa e perché. Non rimetterle in discussione senza una richi
 - «Esci» è sempre visibile, anche su telefono.
 - Su iPhone lo schermo intero si ottiene aggiungendo Filo alla schermata Home.
 
+## Lingua
+- Italiano se il browser è in italiano, altrimenti inglese; si cambia solo dalla schermata iniziale e la scelta resta nel browser.
+- `index.html` è scritta in italiano (ricerca e anteprime) e viene tradotta all'avvio; un test la tiene uguale a `js/i18n.js`.
+- Nomi di scale, moduli ed esempi non stanno nei dati: si ricavano dall'`id`.
+
 ## Statistiche
 - Anonime, dichiarate all'utente, si spengono. Nessun errore delle statistiche può fermare l'app.

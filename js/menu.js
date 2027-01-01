@@ -2,6 +2,7 @@
 import { SCALES, MAGNETS } from './scales.js';
 import { TEMPLATES, surprise } from './templates.js';
 import { noteName } from './waves.js';
+import { t } from './i18n.js';
 
 const KEY = 'filo-tuning', PAGES = ['examples', 'tuning', 'body'];
 const $ = id => document.getElementById(id);
@@ -15,39 +16,42 @@ export function setupMenu(scene, { onLoad }) {
     if (Number.isInteger(saved.root) && saved.root >= 0 && saved.root < 12) scene.root = saved.root;
   } catch { /* storage may be missing: keep the defaults */ }
 
+  const labels = [];                             // rewritten when the language changes
+  const label = (el, text) => { const write = () => { el.textContent = text(); }; labels.push(write); write(); };
   const list = (box, items, key) => items.map(([id, name, value]) => {
     const b = document.createElement('button');
-    b.id = `${key}-${id}`; b.textContent = name;
+    b.id = `${key}-${id}`; label(b, name);
     b.onclick = () => change({ [key]: value });
     $(box).append(b);
     return () => b.setAttribute('aria-pressed', scene[key] === value);
   });
-  const roots = Array.from({ length: 12 }, (_, i) => [i, pitch(i), i]);
+  const roots = Array.from({ length: 12 }, (_, i) => [i, () => pitch(i), i]);
   const marks = [
-    ...list('scales', SCALES.map(s => [s.id, s.name, s]), 'scale'),
+    ...list('scales', SCALES.map(s => [s.id, () => t(`scale.${s.id}`), s]), 'scale'),
     ...list('roots', roots, 'root'),
-    ...list('magnets', MAGNETS.map(m => [m.id, m.name, m]), 'magnet'),
-    ...list('bars', [1, 2, 4].map(n => [n, n === 1 ? '1 battuta' : `${n} battute`, n]), 'bars'),
+    ...list('magnets', MAGNETS.map(m => [m.id, () => t(`magnet.${m.id}`), m]), 'magnet'),
+    ...list('bars', [1, 2, 4].map(n => [n, () => t(`bars.${n}`), n]), 'bars'),
   ];
 
-  const card = (id, title, text, act) => {
+  const card = (id, extra, act) => {
     const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span');
-    b.id = `load-${id}`; b.dataset.stat = `example:${id}`; name.textContent = title; about.textContent = text;
+    b.id = `load-${id}`; b.dataset.stat = `example:${id}`;
+    label(name, () => t(`patch.${id}`)); label(about, () => t(`patch.${id}.about`) + extra);
     b.append(name, about);
     b.onclick = () => { act(); toggle(false); onLoad(); };
     $('patches').append(b);
   };
-  for (const t of TEMPLATES) card(t.id, t.name, `${t.about}. ${t.bpm} BPM`, () => scene.load(t));
-  card('surprise', 'Sorprendimi', 'Accordi, suoni e ritmo a caso, ogni volta diversi', () => scene.load(surprise()));
-  card('empty', 'Palco vuoto', 'Parti da zero e crea i tuoi fili', () => scene.clear());
+  for (const p of TEMPLATES) card(p.id, `. ${p.bpm} BPM`, () => scene.load(p));
+  card('surprise', '', () => scene.load(surprise()));
+  card('empty', '', () => scene.clear());
 
   function paint() {
     const open = !$('menu').hidden;
     marks.forEach(f => f());
-    $('octave').textContent = `A${4 + scene.octave} al centro`;
+    $('octave').textContent = t('menu.centre', { n: 4 + scene.octave });
     $('bpm').textContent = `${scene.bpm} BPM`;
-    $('status').textContent = `${pitch(scene.root)} ${scene.scale.name.toLowerCase()}, ${scene.bpm} BPM`;
-    $('menuBtn').textContent = open ? 'Chiudi' : 'Menu';
+    $('status').textContent = `${pitch(scene.root)} ${t(`scale.${scene.scale.id}`).toLowerCase()}, ${scene.bpm} BPM`;
+    $('menuBtn').textContent = t(open ? 'menu.close' : 'menu.open');
     $('menuBtn').setAttribute('aria-expanded', open);
     document.body.classList.toggle('panel-open', open);
     document.body.dataset.panel = open ? 'menu' : '';
@@ -72,5 +76,6 @@ export function setupMenu(scene, { onLoad }) {
   $('bpmDown').onclick = () => tempo(-4);
   $('bpmUp').onclick = () => tempo(4);
   paint();
-  return { close: () => toggle(false), examples: () => toggle(true, 'examples'), paint };
+  const relabel = () => { labels.forEach(write => write()); paint(); };
+  return { close: () => toggle(false), examples: () => toggle(true, 'examples'), paint, relabel };
 }

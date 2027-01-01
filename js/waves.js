@@ -1,10 +1,10 @@
 // Waveform shapes shared by the drawing code. "morph" runs 0..3:
 // 0 sine, 1 triangle, 2 sawtooth, 3 square, with everything in between.
 export const WAVES = [
-  { id: 'sine', name: 'Sinusoide', color: [255, 209, 77] },
-  { id: 'triangle', name: 'Triangolare', color: [255, 150, 66] },
-  { id: 'sawtooth', name: 'Dente di sega', color: [255, 90, 54] },
-  { id: 'square', name: 'Quadra', color: [255, 158, 170] },
+  { id: 'sine', color: [255, 209, 77] },
+  { id: 'triangle', color: [255, 150, 66] },
+  { id: 'sawtooth', color: [255, 90, 54] },
+  { id: 'square', color: [255, 158, 170] },
 ];
 
 const shapes = [

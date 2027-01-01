@@ -1,51 +1,56 @@
 # Filo Filo
 
-Un synth a gesti in realtà aumentata: la telecamera riconosce mani e viso, e gli oscillatori sono fili tesi tra le dita. Prototipo.
+[Italiano](README.it.md)
 
-**Provalo:** https://remvil.github.io/filo-filo/ (meglio in Chrome su computer). Funziona anche con il mouse.
+A gesture synthesizer in augmented reality: the camera recognises your hands and face, and the oscillators are strings stretched between your fingers. A prototype.
 
-Il video non lascia il computer: mani e viso sono riconosciuti nel browser.
+**Try it:** https://remvil.github.io/filo-filo/ (best in Chrome on a computer). It also works with the mouse.
 
-## Gesti
+The interface is in English or Italian: it follows your browser and can be changed on the start screen.
 
-| Gesto | Effetto |
+The video never leaves your computer: hands and face are recognised in the browser.
+
+## Gestures
+
+| Gesture | Effect |
 |---|---|
-| Pizzica in un punto vuoto e tieni fermo | Nasce una nota; l'altezza decide quale |
-| Pizzica il centro di un filo e muovilo | Cambia nota; quando lasci si posa sulla scala |
-| Gira il polso mentre tieni il filo | Wah; le altre dita danno la risonanza |
-| Gira o allunga un capo | Forma d'onda e volume |
-| Porta un filo a sinistra | Lo toglie |
-| Trascina un modulo vicino ai fili | Filtri, inviluppo, onda, vibrato, impulso, eco |
-| Gira la testa, da un lato o dall'altro | Aumenta l'eco |
-| Inclina la testa verso una spalla | Piega tutte le note, fino a due semitoni |
-| Alza le sopracciglia | Aggiunge un'ottava sopra |
-| Annuisci quattro volte a ritmo | Cambia il tempo (si accende dal menu) |
-| «Ripeti gesti», poi muovi un braccio o il polso | Il movimento si ripete a tempo; riprendilo per fermarlo |
-| «Arpa», poi passa gli indici tra i raggi | Pizzica le note della scala |
-| Senza telecamera: mouse, oppure le dita sullo schermo | Stessi gesti; ogni dito vale per sé |
-| Entra un'altra persona | Si suona in due, con quattro mani: a chi sta a sinistra la bocca, a chi sta a destra la testa. «Solo io», in Menu > Viso e audio, segue una persona sola |
-| Pizzica un pulsante e tieni mezzo secondo | Lo preme; un passaggio veloce non fa nulla |
-| Apri la bocca | Apre il filtro, come un talk box |
+| Pinch an empty spot and hold still | A note is born; height decides which |
+| Pinch the middle of a string and move it | Changes note; when you let go it settles on the scale |
+| Turn your wrist while holding the string | Wah; your other fingers add resonance |
+| Turn or stretch one end | Waveform and volume |
+| Take a string to the left | Removes it |
+| Drag a module close to the strings | Filters, envelope, wave, vibrato, pulse, echo |
+| Turn your head, either way | More echo |
+| Tilt your head towards a shoulder | Bends all notes, up to two semitones |
+| Raise your eyebrows | Adds an octave above |
+| Nod four times in rhythm | Changes the tempo (turn it on in the menu) |
+| “Repeat moves”, then move an arm or your wrist | The movement repeats in time; grab it again to stop it |
+| “Harp”, then run your index fingers through the beams | Plucks the notes of the scale |
+| Without a camera: mouse, or fingers on the screen | Same gestures; each finger counts on its own |
+| Someone else joins | Two play together, with four hands: the one on the left gets the mouth, the one on the right the head. “Just me”, in Menu > Face and audio, follows one person only |
+| Pinch a button and hold half a second | Presses it; a quick pass does nothing |
+| Open your mouth | Opens the filter, like a talk box |
 
-## Sviluppo
+## Development
 
-Nessuna build: HTML e moduli JavaScript.
+No build: HTML and JavaScript modules.
 
 ```
 npm start    # http://localhost:8080
 npm test
 ```
 
-- `js/scene.js` gesti e note, senza DOM né audio
-- `js/audio.js` motore sonoro e tempo
-- `js/tracking.js`, `js/body.js` telecamera, mani, polso, bocca
-- `js/modules.js`, `js/templates.js` moduli ed esempi
-- `js/draw.js`, `js/menu.js`, `js/hand-ui.js`, `js/main.js` interfaccia
+- `js/scene.js` gestures and notes, no DOM or audio
+- `js/audio.js` sound engine and timing
+- `js/tracking.js`, `js/body.js` camera, hands, wrist, mouth
+- `js/modules.js`, `js/templates.js` modules and examples
+- `js/draw.js`, `js/menu.js`, `js/hand-ui.js`, `js/main.js` interface
+- `js/i18n.js` texts in Italian and English
 
-`lib/` contiene [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands e Face Mesh di Google, licenza [Apache 2.0](lib/LICENSE).
+`lib/` holds Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands and Face Mesh, [Apache 2.0](lib/LICENSE) license.
 
-`fonts/` contiene il carattere [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk), licenza [SIL OFL 1.1](fonts/OFL.txt).
+`fonts/` holds the [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) typeface, [SIL OFL 1.1](fonts/OFL.txt) license.
 
-## Licenza
+## License
 
-Copyright (C) 2026 remvil. Filo Filo è software libero con licenza [GPL-3.0-or-later](LICENSE): si può usare, studiare, modificare e ridistribuire alle stesse condizioni. Nessuna garanzia.
+Copyright (C) 2026 remvil. Filo Filo is free software under the [GPL-3.0-or-later](LICENSE) license: you can use, study, modify and redistribute it under the same terms. No warranty.

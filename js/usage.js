@@ -1,5 +1,6 @@
 // What Filo counts, and how to switch it off. The rest is in stats.js, the same for every app.
 import { WAVES } from './waves.js';
+import { t } from './i18n.js';
 
 // Some ad blockers stop any file called "stats". That is their owner's choice: nothing is counted, and Filo works all the same.
 let createStats;
@@ -75,11 +76,12 @@ export function setupUsage(scene, tracker, { mix, tempo, cameraOn }) {
 
   const paint = () => {
     $('stats').setAttribute('aria-pressed', stats.on);
-    $('statsOff').textContent = stats.on ? 'Disattiva' : 'Riattiva';
-    $('statsNote').textContent = stats.on ? 'Contiamo in modo anonimo cosa si usa di Filo.' : 'Le statistiche anonime sono spente.';
+    $('statsOff').textContent = t(stats.on ? 'stats.disable' : 'stats.enable');
+    $('statsNote').textContent = t(stats.on ? 'stats.on' : 'stats.off');
   };
   $('stats').hidden = $('statsLine').hidden = !stats.available;
   $('stats').onclick = $('statsOff').onclick = () => { stats.set(!stats.on); paint(); };
   paint();
+  stats.repaint = paint;               // when the language changes
   return stats;
 }

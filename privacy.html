@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>Cosa conta Filo Filo</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0 auto;max-width:680px;padding:40px 24px;background:#2a1410;color:#fff1d6;font:500 17px/1.6 "Familjen Grotesk",system-ui,sans-serif}h1{line-height:1.1;font-size:38px}h2{font-size:21px;margin:30px 0 6px}a{color:#ffd14d}p,ul{margin:0 0 12px}</style></head><body>
+<main lang="it">
 <h1>Cosa conta Filo Filo</h1>
 <p>Filo raccoglie statistiche anonime per capire se viene usato e quali parti piacciono di più.</p>
 <h2>Cosa viene salvato</h2>
@@ -14,4 +15,27 @@
 <p>Il codice è pubblico: puoi <a href="https://github.com/remvil/filo-filo/blob/main/js/usage.js">leggere cosa viene contato</a>.</p>
 <p>Per domande o richieste, <a href="https://github.com/remvil/filo-filo/issues">scrivi su GitHub</a>.</p>
 <p><a href="./">Torna a Filo Filo</a></p>
+</main>
+<main lang="en" hidden>
+<h1>What Filo Filo counts</h1>
+<p>Filo collects anonymous statistics to learn whether it is used and which parts people like most.</p>
+<h2>What is saved</h2>
+<ul><li>the day, the hour (the hour only, no minutes) and how long the session lasted, and whether you opened the page without starting</li><li>the country and region, worked out from the connection, and whether they look reliable or not, for instance because of a VPN. To tell, the service compares your device's clock with the place and looks at the kind of network, without saving them</li><li>the city, estimated from the connection. It is kept in a separate count, for instance “Rome, 12 visits today”, not linked to the other information</li><li>the kind of system, device and browser, the browser's language and the version of Filo</li><li>the name of the site you come from, for instance google.com, or the tag of the link you used</li><li>which examples, modes, scales, modules and gestures were used, how many times, for how long and how many seconds after the start; which buttons you pressed, how many strings you made and how many notes you played</li><li>whether the camera started, how many hands it saw and whether two were playing, whether Filo ran smoothly, how long it took to load and any errors of the program</li><li>the rounded size of the window, the browser version and the type of connection, for instance 4G</li></ul>
+<h2>What is not saved</h2>
+<ul><li>pictures, video or sound: they always stay on your device</li><li>your IP address: the service receives it, as every site does, and uses it only at that moment to block abuse</li><li>names, emails or a code that recognises who comes back. There are no cookies</li></ul>
+<h2>Where it goes and for how long</h2>
+<p>The data is on Cloudflare, in a database belonging to <a href="https://github.com/remvil">remvil</a>, the author of Filo. It is deleted after two years and is not given to anyone.</p>
+<h2>How to turn it off</h2>
+<p>From the start page with “Turn off”, or from the menu, under “Face and audio”. Your choice is saved in your browser. If you have “Do Not Track” or “Global Privacy Control” on, Filo counts nothing.</p>
+<p>The code is public: you can <a href="https://github.com/remvil/filo-filo/blob/main/js/usage.js">read what is counted</a>.</p>
+<p>For questions or requests, <a href="https://github.com/remvil/filo-filo/issues">write on GitHub</a>.</p>
+<p><a href="./">Back to Filo Filo</a></p>
+</main>
+<script type="module">
+// Same language as the app: the saved choice, otherwise the browser's.
+import { lang } from './js/i18n.js';
+document.documentElement.lang = lang();
+for (const m of document.querySelectorAll('main')) m.hidden = m.lang !== lang();
+document.title = document.querySelector(`main[lang=${lang()}] h1`).textContent;
+</script>
 </body></html>

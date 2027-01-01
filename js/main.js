@@ -7,6 +7,7 @@ import { HandUI } from './hand-ui.js';
 import { setupMenu } from './menu.js';
 import { setupUsage } from './usage.js';
 import { MouthGate, NodTempo } from './body.js';
+import { t, lang, setLang, translatePage } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage'), video = $('cam');
@@ -56,12 +57,13 @@ $('full').onclick = async () => {
 };
 $('homeTip').onclick = () => { $('homeTip').hidden = true; };
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => {
-  $('full').setAttribute('aria-label', isFull() ? 'Esci dallo schermo intero' : 'Schermo intero');
+  $('full').dataset.i18nAria = isFull() ? 'full.leave' : 'full.enter';
+  $('full').setAttribute('aria-label', t($('full').dataset.i18nAria));
 });
 
 // The phone's back gesture leaves the stage, not the page.
 addEventListener('popstate', () => { if (playing) leave(); });
-if (byTouch) $('goMouse').textContent = 'Prova con le dita';
+if (byTouch) $('goMouse').dataset.i18n = 'start.fingers';
 
 function show(on) {
   playing = on;
@@ -84,36 +86,38 @@ const openedAt = performance.now();
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
 let waited = false;
 
+// The message under the start buttons is kept as a key, so it follows the language too.
+function say(key) {
+  const note = $('note');
+  note.dataset.i18n = key;
+  note.textContent = key ? t(key) : '';
+}
+
 $('goMouse').onclick = () => { ensureAudio(); show(true); };
 
 $('goCam').onclick = async () => {
-  const note = $('note');
   ensureAudio();
   $('goCam').disabled = true;
   try {
-    note.textContent = 'Chiedo il permesso per la telecamera. Se la pagina si ricarica, premi di nuovo il pulsante.';
+    say('note.asking');
     await tracker.start();
     tracker.canShare = !scene.small;
     video.hidden = $('tint').hidden = false;
-    note.textContent = 'Carico il riconoscimento delle mani (circa 20 MB, solo la prima volta)…';
+    say('note.loading');
     const asked = performance.now();
     await tracker.load();
     stats.count(`load:${span((performance.now() - asked) / 1000, [2, 5, 10, 20, 40])}`);
     cameraOn = true;
     stats.count('camera:on');
     show(true);
-    tracker.run(() => { leave(); note.textContent = 'Il riconoscimento delle mani si è fermato. Riprova, oppure continua senza telecamera.'; });
-    note.textContent = '';
+    tracker.run(() => { leave(); say('note.stopped'); });
+    say('');
   } catch (e) {
     console.error(e);
     stats.count(`camera:${{ NotAllowedError: 'denied', NotFoundError: 'missing', NotReadableError: 'busy' }[e?.name] || 'failed'}`);
     tracker.stop();
     video.hidden = $('tint').hidden = true;
-    note.textContent = {
-      NotAllowedError: 'La telecamera qui non è disponibile o il permesso è stato negato. Apri la pagina in Chrome, oppure prova senza.',
-      NotFoundError: 'Non trovo nessuna telecamera. Collegane una, oppure prova senza.',
-      NotReadableError: 'La telecamera è usata da un altro programma. Chiudilo e riprova.',
-    }[e?.name] || 'Non riesco a caricare il riconoscimento delle mani. Ricarica la pagina, oppure prova senza.';
+    say({ NotAllowedError: 'note.denied', NotFoundError: 'note.missing', NotReadableError: 'note.busy' }[e?.name] || 'note.failed');
   }
   $('goCam').disabled = false;
 };
@@ -142,12 +146,12 @@ function setAlone(on) {
 }
 $('solo').onclick = () => setAlone(!tracker.people.alone);
 let wasDuo = false, news = '', newsUntil = 0;
-function watchDuo(t) {
+function watchDuo(now) {
   if (tracker.duo === wasDuo) return;
   wasDuo = tracker.duo;
   scene.maxLeads = wasDuo ? 4 : 2;
-  news = wasDuo ? 'Ora siete in due: chi è a sinistra usa la bocca, chi è a destra la testa' : 'Di nuovo una persona sola';
-  newsUntil = t + (wasDuo ? 7000 : 2500);
+  news = wasDuo ? 'duo.on' : 'duo.off';
+  newsUntil = now + (wasDuo ? 7000 : 2500);
 }
 function setNods(on) {
   nods = on ? new NodTempo() : null;
@@ -174,7 +178,7 @@ $('round').onclick = () => { scene.advance = !scene.advance; audio.restart(); };
 const cells = Array.from({ length: CELLS }, (_, i) => {
   const b = document.createElement('button');
   b.id = `cell-${i + 1}`; b.className = 'cell'; b.dataset.hold = 380; b.textContent = i + 1;
-  b.setAttribute('aria-label', `Accordo ${i + 1}`);
+  b.setAttribute('aria-label', t('bar.chord', { n: i + 1 }));
   // Choosing a chord stops the round there, so its notes can be changed.
   b.onclick = () => { scene.advance = false; scene.setCell(i); };
   $('cells').append(b);
@@ -183,7 +187,7 @@ const cells = Array.from({ length: CELLS }, (_, i) => {
 const put = (el, name, value) => { if (el.getAttribute(name) !== String(value)) el.setAttribute(name, value); };
 function paintTransport() {
   put($('run'), 'aria-pressed', scene.running);
-  const label = scene.running ? 'Ferma' : 'Vai';
+  const label = t(scene.running ? 'bar.stop' : 'bar.go');
   if ($('run').textContent !== label) $('run').textContent = label;
   put($('round'), 'aria-pressed', scene.advance);
   put($('rec'), 'aria-pressed', scene.recording);
@@ -196,7 +200,8 @@ function paintTransport() {
 $('mute').onclick = () => {
   audio.setMuted(!audio.muted);
   $('mute').setAttribute('aria-pressed', audio.muted);
-  $('mute').textContent = audio.muted ? 'Riattiva il suono' : 'Silenzia';
+  $('mute').dataset.i18n = audio.muted ? 'body.unmute' : 'body.mute';
+  $('mute').textContent = t($('mute').dataset.i18n);
 };
 function setMode(mode) {
   scene.setMode(mode);
@@ -228,36 +233,49 @@ canvas.onpointerleave = e => { if (!mouse.down) mouse.over = false; };
 const t0Harp = () => scene.beamHits.size > 6;   // by now the player knows how the harp works
 function hint() {
   if (document.body.dataset.panel) return '';
-  if (cameraOn && performance.now() < newsUntil) return news;
+  if (cameraOn && performance.now() < newsUntil) return t(news);
   const hands = tracker.tracks;
   if (scene.mode === 'play') {
-    if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre suoni: si muove il filtro`;
-    if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
-    return `${cameraOn ? 'Pizzica' : 'Premi e trascina'}: in alto e in basso la nota, ai lati il timbro`;
+    if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : t(cameraOn ? 'hint.wahCamera' : 'hint.wahMouse');
+    if (cameraOn && !hands.length) return t('hint.showHands');
+    return t(cameraOn ? 'hint.playCamera' : 'hint.playMouse');
   }
   if (scene.mode === 'harp') {
-    if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
-    return t0Harp() ? '' : `Passa ${cameraOn ? 'gli indici' : byTouch ? 'le dita' : 'il mouse'} attraverso i raggi: in alto il suono è più brillante`;
+    if (cameraOn && !hands.length) return t('hint.showHands');
+    return t0Harp() ? '' : t(cameraOn ? 'hint.harpCamera' : byTouch ? 'hint.harpFingers' : 'hint.harpMouse');
   }
   const holds = [...scene.holds.values()];
   if (scene.recording && scene.running) {
-    if (holds.some(h => h.rec)) return 'Sto registrando il gesto: lascia, e si ripeterà a tempo';
-    if (!holds.length) return 'Gira un braccio o il polso su un filo: il gesto si ripeterà. Per fermarlo, riprendilo';
+    if (holds.some(h => h.rec)) return t('hint.recording');
+    if (!holds.length) return t('hint.record');
   }
   const module = holds.find(h => 'slot' in h.item);
-  if (module) return module.part === 'arm' ? module.item.hint : 'Avvicina il modulo a un filo; i moduli vicini si collegano tra loro';
+  if (module) return module.part === 'arm' ? t(module.item.hint) : t('hint.module');
   const inHand = holds.find(h => h.part === 'mid');
-  if (inHand && scene.tone(inHand.item) < .995) return 'Il polso apre e chiude il filtro, le altre dita danno la risonanza';
-  if (inHand && !wahSeen && (cameraOn || !byTouch)) return `${cameraOn ? 'Gira il polso' : 'Usa la rotella'} mentre tieni il filo: si muove il filtro`;
-  if (inHand) return scene.advance ? 'Quando lasci, si posa sulla nota giusta di questo accordo' : `Stai cambiando l'accordo ${scene.cell + 1}`;
-  if (holds.length) return 'Gira per la forma d\'onda, allunga per il volume';
-  if (scene.draft) return 'Allontana le mani';
-  if (scene.pending.size) return scene.strings.length >= MAX_STRINGS ? '' : 'Tieni fermo…';
-  if (scene.strings.length >= MAX_STRINGS) return 'Otto fili sono il massimo: trascinane uno a sinistra per toglierlo';
+  if (inHand && scene.tone(inHand.item) < .995) return t('hint.resonance');
+  if (inHand && !wahSeen && (cameraOn || !byTouch)) return t(cameraOn ? 'hint.holdCamera' : 'hint.holdMouse');
+  if (inHand) return scene.advance ? t('hint.release') : t('hint.chord', { n: scene.cell + 1 });
+  if (holds.length) return t('hint.shape');
+  if (scene.draft) return t('hint.apart');
+  if (scene.pending.size) return scene.strings.length >= MAX_STRINGS ? '' : t('hint.still');
+  if (scene.strings.length >= MAX_STRINGS) return t('hint.full');
   if (scene.strings.length) return '';
-  if (cameraOn && !hands.length) return 'Mostra le mani alla telecamera';
-  return cameraOn ? 'Pizzica in un punto vuoto e tieni fermo: nasce una nota' : 'Premi in un punto vuoto e tieni fermo: nasce una nota';
+  if (cameraOn && !hands.length) return t('hint.showHands');
+  return t(cameraOn ? 'hint.newCamera' : 'hint.newMouse');
 }
+
+// The language is chosen on the start screen; everything already written is written again.
+function relabel() {
+  translatePage();
+  cells.forEach((b, i) => b.setAttribute('aria-label', t('bar.chord', { n: i + 1 })));
+  delete $('clear').dataset.undo;
+  for (const b of $('langs').children) b.setAttribute('aria-pressed', b.lang === lang());
+  menu.relabel();
+  stats.repaint?.();
+}
+for (const b of $('langs').children) b.onclick = () => { setLang(b.lang, { save: true }); relabel(); };
+relabel();
+document.documentElement.classList.remove('translating');
 
 // Start screen: a string that slowly turns through the four waveforms.
 function demo(t) {
@@ -308,23 +326,23 @@ function paintStage(t) {
 }
 
 function frame() {
-  const t = performance.now(), dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+  const now = performance.now(), dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   if (!still.matches) phase += dt * .9;
   painter.begin(scene.w, scene.h); top.begin(scene.w, scene.h);
   if (playing) {
-    watchDuo(t);
+    watchDuo(now);
     const hands = tracker.tracks;
-    const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), t);
+    const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), now);
     scene.beat = audio.beat(scene);
-    scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], t);
+    scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], now);
     for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
     audio.sync(scene, headOn ? tracker.head : undefined);
     for (const p of scene.plucked.splice(0)) audio.pluck(p);
-    mix = mouthGate.next(mouthOn ? tracker.mouth : null, t, dt);
+    mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
-    const bpm = nods && tracker.pose && nods.next(tracker.pose.nod, t);
+    const bpm = nods && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
-    paintStage(t);
+    paintStage(now);
     paintTransport();
     wahSeen ||= [...scene.strings, ...scene.leads].some(s => scene.tone(s) < .8);
     for (const h of hands) top.hand(h, !h.down && !document.body.dataset.panel && scene.pick(h), tracker.duo && h.owner === tracker.people.right ? '#63c7b8' : undefined);
@@ -332,12 +350,12 @@ function frame() {
     const undo = !scene.strings.length && !!scene.saved;
     if ($('clear').dataset.undo !== String(undo)) {
       $('clear').dataset.undo = undo;
-      $('clear').textContent = undo ? 'Rimetti i fili' : 'Togli tutti';
+      $('clear').textContent = t(undo ? 'bar.undo' : 'bar.clear');
     }
     const text = hint();
     if ($('hint').textContent !== text) $('hint').textContent = text;
     $('hint').hidden = !text;
-  } else demo(t);
+  } else demo(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
