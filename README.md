@@ -51,6 +51,8 @@ npm test
 
 `fonts/` holds the [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) typeface, [SIL OFL 1.1](fonts/OFL.txt) license.
 
+The logo is drawn from the [Michroma](https://github.com/googlefonts/Michroma-font) typeface (SIL OFL 1.1).
+
 ## License
 
 Copyright (C) 2026 remvil. Filo Filo is free software under the [GPL-3.0-or-later](LICENSE) license: you can use, study, modify and redistribute it under the same terms. No warranty.

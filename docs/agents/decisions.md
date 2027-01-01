@@ -20,6 +20,7 @@ Una riga ciascuna: cosa e perché. Non rimetterle in discussione senza una richi
 ## Interfaccia
 - I pulsanti si premono pizzicando e tenendo fermo circa mezzo secondo: una mano che passa non preme nulla.
 - «Esci» è sempre visibile, anche su telefono.
+- Il logo è un disegno SVG dentro `index.html` (lettere da Michroma unite da una corda che vibra): non serve caricare il carattere. Nel testo il nome resta «Filo Filo».
 - Su iPhone lo schermo intero si ottiene aggiungendo Filo alla schermata Home.
 
 ## Lingua
