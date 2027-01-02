@@ -6,6 +6,7 @@ import { color as colorOf } from './waves.js';
 import { HandUI } from './hand-ui.js';
 import { setupMenu } from './menu.js';
 import { setupUsage } from './usage.js';
+import { setupTutorial } from './tutorial.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
 
@@ -78,10 +79,12 @@ function show(on) {
   fit();
   if (on && !waited) { waited = true; stats.count(`wait:${span((performance.now() - openedAt) / 1000, [5, 15, 30, 60, 180])}`); }
   if (on) { stats.count(cameraOn ? 'input:camera' : byTouch ? 'input:fingers' : 'input:mouse'); stats.start(); } else stats.stop();
-  if (on && !scene.strings.length) menu.examples();
+  if (!on) tutorial.stop();
+  else if (!scene.strings.length && !tutorial.start()) menu.examples();   // the first time, the guide comes before the examples
 }
 const menu = setupMenu(scene, { onLoad() { audio.restart(); setMode(scene.mode); } });
 const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const was = nodded; nodded = false; return was; }, cameraOn: () => cameraOn });
+const tutorial = setupTutorial(scene, { onSkip: () => menu.examples() });
 const openedAt = performance.now();
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
 let waited = false;
@@ -352,7 +355,8 @@ function frame() {
       $('clear').dataset.undo = undo;
       $('clear').textContent = t(undo ? 'bar.undo' : 'bar.clear');
     }
-    const text = hint();
+    const guided = tutorial.frame(now, { input: cameraOn ? 'camera' : byTouch ? 'fingers' : 'mouse', showHands: cameraOn && !hands.length });
+    const text = guided ? '' : hint();
     if ($('hint').textContent !== text) $('hint').textContent = text;
     $('hint').hidden = !text;
   } else demo(now);
