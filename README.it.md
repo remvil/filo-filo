@@ -6,6 +6,8 @@ Un synth a gesti in realtà aumentata: la telecamera riconosce mani e viso, e gl
 
 **Provalo:** https://remvil.github.io/filo-filo/ (meglio in Chrome su computer). Funziona anche con il mouse.
 
+**Come si suona:** [la guida](https://remvil.github.io/filo-filo/guida.html).
+
 L'interfaccia è in italiano o in inglese: segue il browser e si cambia dalla schermata iniziale.
 
 Il video non lascia il computer: mani e viso sono riconosciuti nel browser.

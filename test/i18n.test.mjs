@@ -62,3 +62,14 @@ test('the privacy page says the same things in both languages', () => {
   const shape = l => page.match(new RegExp(`<main lang="${l}"[^>]*>([\\s\\S]*?)</main>`))[1].match(/<(h1|h2|p|ul|li|a)\b/g);
   assert.deepEqual(shape('en'), shape('it'));
 });
+
+test('the guide calls things as the interface does, in both languages', () => {
+  const page = read('guida.html');
+  const part = l => page.match(new RegExp(`<main lang="${l}"[^>]*>([\\s\\S]*?)</main>`))[1];
+  const names = l => [...part(l).matchAll(/<em data-ui="([\w.]+)">(.*?)<\/em>/g)];
+  for (const l of ['it', 'en']) {
+    for (const [, key, name] of names(l)) assert.equal(name, STRINGS[l][key]?.match(/<b>(.*?)<\/b>/)?.[1] ?? STRINGS[l][key], `${l}: ${key}`);
+  }
+  assert.deepEqual(names('en').map(n => n[1]), names('it').map(n => n[1]));
+  assert.deepEqual(part('en').match(/<(h1|h2|h3|p|ul|ol|li|dt|tr|svg)\b/g), part('it').match(/<(h1|h2|h3|p|ul|ol|li|dt|tr|svg)\b/g));
+});

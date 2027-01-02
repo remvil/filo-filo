@@ -26,6 +26,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/stats.js` | client di `app-stats`, copiato e uguale per più app: non modificarlo qui | DOM |
 | `js/i18n.js` | tutti i testi in italiano e inglese, scelta della lingua, traduzione della pagina | no (solo `translatePage` usa il DOM) |
 | `index.html` | pagina e stili; i testi marcati `data-i18n` ripetono quelli italiani di `i18n.js` | |
+| `guida.html` | manuale per chi suona, con le sue due versioni; i nomi dell'interfaccia sono marcati `data-ui` e un test li tiene uguali a `js/i18n.js` | |
 | `fonts/` | carattere Familjen Grotesk (latin e latin-ext) con la sua licenza | |
 | `icons/preview.png` | immagine dell'anteprima del link, 1200×630 | |
 | `test/scene.test.mjs`, `test/i18n.test.mjs` | test di logica e dei testi, `node:test` | |

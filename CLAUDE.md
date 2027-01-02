@@ -22,7 +22,7 @@ Cerca con `grep` e leggi i file per parti. Non leggere mai `lib/` (MediaPipe, fi
 - `filo-docs`: documentazione, manuale utente, ordine nelle issue
 
 ## Regole
-- Testi dell'interfaccia in italiano e inglese, sempre entrambi: stanno in `js/i18n.js` (`privacy.html` ha le sue due versioni). Codice, commenti, nomi di file e commit in inglese. Documenti e issue in italiano.
+- Testi dell'interfaccia in italiano e inglese, sempre entrambi: stanno in `js/i18n.js` (`privacy.html` e `guida.html` hanno le loro due versioni). Codice, commenti, nomi di file e commit in inglese. Documenti e issue in italiano.
 - Autore dei commit: `remvil`, con la sua email noreply di GitHub (la trovi in `git log`).
 - `npm test` verde prima di ogni push su `main`.
 - Repository pubblico: niente dati privati, password, decisioni commerciali in file, commit o issue.

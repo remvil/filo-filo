@@ -89,7 +89,7 @@ h1{margin-block:0 10px;line-height:0}h1 svg{width:min(100%,460px);height:auto}
 #start p{margin-block:0 18px}
 ol{list-style:none;padding:0;margin-block:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 28px}
 li b{display:block;font-size:18px}
-.go{display:flex;flex-wrap:wrap;gap:10px}
+.go{display:flex;flex-wrap:wrap;gap:10px}#guide{align-self:center;padding:10px 6px;color:inherit}
 #statsLine,#author{font-size:14px;margin-block:6px 0!important}#statsLine a,#author a{color:inherit}
 .link,.link:hover{min-height:0;padding:4px 6px;background:none;text-decoration:underline}
 #note{min-height:1.45em;margin-block:14px 0!important;font-size:14px}
@@ -123,7 +123,7 @@ try { if ((localStorage.getItem('filo-lang') || (/^it\b/i.test(navigator.languag
     <li data-i18n="start.shape"><b>Dai forma</b>Gira un capo per la forma d'onda, allungalo per il volume. Porta il filo a sinistra per toglierlo.</li>
     <li data-i18n="start.link"><b>Collega</b>Trascina vicino ai fili filtri, impulso, eco, batteria. I moduli vicini formano una catena; il braccio li regola.</li>
   </ol>
-  <div class="go"><button data-i18n="start.camera" class="main" id="goCam">Accendi la telecamera</button><button data-i18n="start.mouse" id="goMouse">Prova con il mouse</button></div>
+  <div class="go"><button data-i18n="start.camera" class="main" id="goCam">Accendi la telecamera</button><button data-i18n="start.mouse" id="goMouse">Prova con il mouse</button><a data-i18n="start.guide" id="guide" href="guida.html">Come si suona</a></div>
   <p data-i18n="note.privacy" id="note" role="status">Le immagini restano sul tuo dispositivo: il riconoscimento avviene nel browser.</p>
   <p id="author" data-i18n="start.author">Creato da <a href="https://github.com/remvil">Remigio Vildacci</a></p>
   <p id="statsLine" hidden><span id="statsNote"></span> <a data-i18n="stats.what" href="privacy.html">Cosa contiamo</a> <button id="statsOff" class="link" data-no-hand>Disattiva</button></p>

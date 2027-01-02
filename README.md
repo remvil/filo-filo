@@ -6,6 +6,8 @@ A gesture synthesizer in augmented reality: the camera recognises your hands and
 
 **Try it:** https://remvil.github.io/filo-filo/ (best in Chrome on a computer). It also works with the mouse.
 
+**How to play:** [the guide](https://remvil.github.io/filo-filo/guida.html).
+
 The interface is in English or Italian: it follows your browser and can be changed on the start screen.
 
 The video never leaves your computer: hands and face are recognised in the browser.
