@@ -32,6 +32,10 @@ Il video non lascia il computer: mani e viso sono riconosciuti nel browser.
 | Entra un'altra persona | Si suona in due, con quattro mani: a chi sta a sinistra la bocca, a chi sta a destra la testa. «Solo io», in Menu > Viso e audio, segue una persona sola |
 | Pizzica un pulsante e tieni mezzo secondo | Lo preme; un passaggio veloce non fa nulla |
 | Apri la bocca | Apre il filtro, come un talk box |
+| Prima visita | Una breve guida: pizzica, muovi, lascia |
+| «Video» | Registra fino a 30 secondi di te che suoni, da salvare o inviare; resta sul tuo dispositivo |
+| Menu > Esempi > «Condividi la scena» | Un link che riapre fili, moduli e tempo |
+| Torni un'altra volta | La scena è salvata nel browser e la ritrovi |
 
 ## Sviluppo
 
@@ -48,6 +52,10 @@ npm test
 - `js/modules.js`, `js/templates.js` moduli ed esempi
 - `js/draw.js`, `js/menu.js`, `js/hand-ui.js`, `js/main.js` interfaccia
 - `js/i18n.js` testi in italiano e inglese
+- `js/share.js`, `js/share-ui.js`, `js/save.js`, `js/save-ui.js` link alla scena e salvataggio
+- `js/record.js`, `js/tutorial.js` video e primo minuto guidato
+
+Come è fatto: [docs/](docs/README.md).
 
 `lib/` contiene [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands e Face Mesh di Google, licenza [Apache 2.0](lib/LICENSE).
 

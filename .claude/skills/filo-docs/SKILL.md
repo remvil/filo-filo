@@ -15,7 +15,8 @@ Non modifichi la logica del codice. Lavori a blocchi, non dopo ogni singola novi
 | File | Lettore | Regola |
 |---|---|---|
 | `guida.html` | chi suona | manuale, vedi sotto |
-| `README.md` | chi arriva su GitHub | breve; i gesti in tabella |
+| `README.md`, `README.it.md` | chi arriva su GitHub | brevi e uguali; i gesti in tabella |
+| `docs/*.md` | chi studia il codice | un argomento per file, solo fatti verificati nel codice |
 | `docs/agents/architecture.md` | agent | solo fatti verificati nel codice, massimo 80 righe |
 | `docs/agents/decisions.md` | agent | una riga per decisione, massimo 60 righe |
 | `CLAUDE.md` | agent | massimo 50 righe: si carica in ogni thread |

@@ -32,6 +32,10 @@ The video never leaves your computer: hands and face are recognised in the brows
 | Someone else joins | Two play together, with four hands: the one on the left gets the mouth, the one on the right the head. “Just me”, in Menu > Face and audio, follows one person only |
 | Pinch a button and hold half a second | Presses it; a quick pass does nothing |
 | Open your mouth | Opens the filter, like a talk box |
+| First visit | A short guide: pinch, move, let go |
+| “Video” | Records up to 30 seconds of you playing, to save or share; it stays on your device |
+| Menu > Examples > “Share this scene” | A link that reopens your strings, modules and tempo |
+| Come back later | Your scene is saved in the browser and is there again |
 
 ## Development
 
@@ -48,6 +52,10 @@ npm test
 - `js/modules.js`, `js/templates.js` modules and examples
 - `js/draw.js`, `js/menu.js`, `js/hand-ui.js`, `js/main.js` interface
 - `js/i18n.js` texts in Italian and English
+- `js/share.js`, `js/share-ui.js`, `js/save.js`, `js/save-ui.js` scene links and saving
+- `js/record.js`, `js/tutorial.js` video and first-minute guide
+
+How it is built: [docs/](docs/README.md) (in Italian).
 
 `lib/` holds Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe) Hands and Face Mesh, [Apache 2.0](lib/LICENSE) license.
 

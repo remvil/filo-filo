@@ -23,6 +23,13 @@ Una riga ciascuna: cosa e perché. Non rimetterle in discussione senza una richi
 - Il logo è un disegno SVG dentro `index.html` (lettere da Michroma unite da una corda che vibra): non serve caricare il carattere. Nel testo il nome resta «Filo Filo».
 - Su iPhone lo schermo intero si ottiene aggiungendo Filo alla schermata Home.
 
+## Scena, link e video
+- La scena sta tutta nel link, nel frammento: nessun server, nulla da gestire.
+- Chi apre un link vede quella scena; la sua viene messa da parte, non persa.
+- I gesti ripetuti non si salvano né si condividono.
+- Il video si fa nel browser, 30 secondi al massimo, con l'indirizzo di Filo in un angolo; Filo non lo carica da nessuna parte.
+- La guida del primo minuto parte solo a palco vuoto e non aggiunge dati alle statistiche.
+
 ## Lingua
 - Italiano se il browser è in italiano, altrimenti inglese; si cambia solo dalla schermata iniziale e la scelta resta nel browser.
 - `index.html` è scritta in italiano e viene tradotta all'avvio; un test la tiene uguale a `js/i18n.js`.

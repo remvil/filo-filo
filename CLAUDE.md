@@ -6,7 +6,7 @@ Online su https://remvil.github.io/filo-filo/ : GitHub Pages pubblica `main`, qu
 
 ## Comandi
 - `npm start`: http://localhost:8080
-- `npm test`: test di gesti e note, meno di un secondo
+- `npm test`: test di logica e testi, circa un secondo
 
 ## Dove leggere (solo ciò che serve)
 | Ti serve | Apri |
@@ -14,6 +14,7 @@ Online su https://remvil.github.io/filo-filo/ : GitHub Pages pubblica `main`, qu
 | quale file toccare, contratti fra moduli | `docs/agents/architecture.md` |
 | perché è fatto così, cosa non rimettere in discussione | `docs/agents/decisions.md` |
 | cosa fare | la issue assegnata: `gh api repos/remvil/filo-filo/issues/N` |
+| come funziona una parte, in esteso | `docs/README.md` (indice) |
 
 Cerca con `grep` e leggi i file per parti. Non leggere mai `lib/` (MediaPipe, file enormi).
 

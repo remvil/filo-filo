@@ -1,6 +1,6 @@
 # Mappa del codice
 
-Per gli agent. Una riga per fatto. Si aggiorna quando cambiano file o contratti.
+Per gli agent. Una riga per fatto. Si aggiorna quando cambiano file o contratti. La spiegazione estesa è in `docs/` (indice: `docs/README.md`).
 
 ## Flusso di un fotogramma (`frame()` in `js/main.js`)
 `tracker.tracks` (mani) → `handUI.update` (toglie le mani che premono pulsanti) → `scene.update(pointers, now)` → `audio.sync(scene, head)` → `paintStage`.
@@ -35,7 +35,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `guida.html` | manuale per chi suona, con le sue due versioni; i nomi dell'interfaccia sono marcati `data-ui` e un test li tiene uguali a `js/i18n.js` | |
 | `fonts/` | carattere Familjen Grotesk (latin e latin-ext) con la sua licenza | |
 | `icons/preview.png` | immagine dell'anteprima del link, 1200×630 | |
-| `test/scene.test.mjs`, `test/i18n.test.mjs`, `test/tutorial.test.mjs`, `test/share.test.mjs`, `test/record.test.mjs`, `test/save.test.mjs` | test di logica e dei testi, `node:test` | |
+| `test/{scene,share,save,tutorial,record,stats,i18n}.test.mjs` | test di logica e dei testi, `node:test` | |
 
 ## Contratti
 - **Puntatore:** `{ id, x, y, down, turn?, spread?, tip? }` in pixel dello schermo, già specchiato. `id`: `handN`, `mouse`, `touch…`.
