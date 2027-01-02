@@ -62,3 +62,13 @@ test('every sentence the guide can show exists in both languages', () => {
   }
   for (const key of keys) assert.ok(STRINGS.it[key] && STRINGS.en[key], key);
 });
+
+test('pulling a string out with the mouse does not count as letting go', () => {
+  const scene = new Scene(); scene.resize(1280, 760);
+  const guide = new Tutorial(scene);
+  let now = 0;
+  const move = (x, down) => { for (let i = 0; i < 5; i++) { scene.update([{ id: 'mouse', x, y: 380, down }], now += 16); guide.update(scene); } };
+  move(500, true); move(800, true);
+  assert.ok(scene.draft?.string);
+  assert.equal(guide.key('mouse'), 'tutorial.move.mouse');
+});

@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 const $ = id => document.getElementById(id);
 const byTouch = matchMedia('(pointer:coarse)').matches;
 
-export function setupShare(scene, { playing, onBefore, onLoad, onWaiting }) {
+export function setupShare(scene, { playing, onBefore, onLoad, onWaiting, onPaste }) {
   const button = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span');
   button.id = 'share';
   button.append(name, about);
@@ -54,7 +54,7 @@ export function setupShare(scene, { playing, onBefore, onLoad, onWaiting }) {
     const next = sceneIn(location.hash);
     if (!next) return;
     waiting = next;
-    if (playing()) { forget(); open(); } else { paint(); onWaiting(); }
+    if (playing()) { forget(); onPaste(); open(); } else { paint(); onWaiting(); }
   });
 
   paint();

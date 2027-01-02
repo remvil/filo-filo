@@ -14,7 +14,7 @@ export function createSaves(storage) {
   // Storage may be missing, full or holding rubbish: none of it may stop the app.
   const read = key => { try { return JSON.parse(storage().getItem(key)); } catch { return null; } };
   const write = (key, value) => {
-    try { if (value) storage().setItem(key, JSON.stringify(value)); else storage().removeItem(key); } catch { /* not saved */ }
+    try { if (value) storage().setItem(key, JSON.stringify(value)); else storage().removeItem(key); return true; } catch { return false; }
   };
   const now = () => { const r = read(NOW); return isScene(r?.d) && !isEmpty(r.d) ? r : null; };
   const aside = () => { const d = read(ASIDE); return isScene(d) && !isEmpty(d) ? d : null; };
@@ -23,12 +23,12 @@ export function createSaves(storage) {
     write(NOW, isEmpty(d) ? null : { d, link });
   };
   // Put the scene on stage aside, unless it is only what a link brought: that one still has its link.
+  // True only if it really is aside: a full storage refuses.
   const keep = () => {
     const r = now();
-    if (!r || r.link) return false;
-    write(ASIDE, r.d);
-    return true;
+    return !!r && !r.link && write(ASIDE, r.d);
   };
+  const mine = () => { const r = now(); return !!r && !r.link; };
 
   return {
     get has() { return !!now(); },
@@ -48,14 +48,23 @@ export function createSaves(storage) {
     },
     // A scene from a link has just been put on stage.
     received: scene => store(scene, true),
+    // The stage still holds just what a link brought. Asked before the window changes size, which moves
+    // things around: that alone must not make the scene the player's own.
+    untouched(scene) {
+      const r = now();
+      return !!r?.link && shape(r.d) === shape(snapshot(scene));
+    },
     keep,
     // "Start empty": nothing is thrown away.
-    setAside() { keep(); write(NOW, null); },
+    setAside() { if (keep() || !mine()) write(NOW, null); },
     // Bring back the scene put aside; what was on stage takes its place.
     swap(scene) {
       const d = aside();
       if (!d) return false;
-      if (!keep()) write(ASIDE, null);
+      if (!keep()) {
+        if (mine()) return false;        // nowhere to put it: better not to swap than to lose it
+        write(ASIDE, null);
+      }
       restore(scene, d);
       store(scene);
       return true;

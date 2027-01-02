@@ -54,7 +54,7 @@ export function setupMenu(scene, { onLoad }) {
     $('menuBtn').textContent = t(open ? 'menu.close' : 'menu.open');
     $('menuBtn').setAttribute('aria-expanded', open);
     document.body.classList.toggle('panel-open', open);
-    document.body.dataset.panel = open ? 'menu' : '';
+    if (open || document.body.dataset.panel === 'menu') document.body.dataset.panel = open ? 'menu' : '';   // another panel may be open
   }
   function turnTo(page) {
     for (const id of PAGES) { $(id).hidden = id !== page; $('tab-' + id).setAttribute('aria-pressed', id === page); }

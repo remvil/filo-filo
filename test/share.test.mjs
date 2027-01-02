@@ -75,3 +75,24 @@ test('what was on stage before a shared scene can be brought back', () => {
   restore(b, snapshot(a));
   assert.deepEqual(b.saved.strings.map(s => s.notes[0]), was);
 });
+
+test('a window that changed size never makes the scene unreadable', () => {
+  const a = stage(1920, 1000);
+  a.load(TEMPLATES[1]);
+  const s = a.strings[0], m = a.modules.find(m => !m.docked);
+  s.x = a.w * 1.8; s.half = a.unit * 2; m.x = a.w * 3; m.y = a.h * 4;
+  assert(isScene(snapshot(a)));
+});
+
+test('turning the screen while holding does not put back old positions', () => {
+  const a = stage(1280, 760);
+  a.load(TEMPLATES[0]);
+  const s = a.strings.at(-1), p = { id: 'mouse', x: s.x, y: s.y, down: true };
+  for (let t = 16; t < 200; t += 16) a.update([p], t);
+  s.loops = { end: { start: 0, length: 4, points: [{ at: 0, v: [1, 300] }] } };
+  a.padBottom = 124; a.resize(390, 780);
+  a.update([{ ...p, down: false }], 220);
+  assert(s.x <= a.w);
+  assert(s.half <= a.maxHalf);
+  assert(s.loops.end.points[0].v[1] <= a.maxHalf);
+});

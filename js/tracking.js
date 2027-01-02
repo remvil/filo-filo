@@ -127,6 +127,9 @@ export class Tracker {
 
   async run(onError) {
     this.running = true;
+    // A camera unplugged or taken away just stops sending pictures, with no error.
+    const lost = () => { if (this.running) { this.running = false; onError(new Error('camera ended')); } };
+    for (const track of this.stream?.getVideoTracks() || []) track.onended = lost;
     let lastTime = -1, frame = 0;
     while (this.running) {
       const v = this.video;

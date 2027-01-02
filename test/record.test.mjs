@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickType, clipSize, clipName, clock } from '../js/record.js';
+import { pickType, clipSize, clipName, clock, fitInto } from '../js/record.js';
 
 test('MP4 with AAC wins, WebM is the way out', () => {
   assert.match(pickType(() => true), /^video\/mp4;.*mp4a/);
@@ -20,4 +20,11 @@ test('file name and elapsed time', () => {
   assert.equal(clipName(day, 'video/mp4;codecs=avc1'), 'filo-filo-2027-01-02-0905.mp4');
   assert.equal(clipName(day, 'video/webm'), 'filo-filo-2027-01-02-0905.webm');
   assert.equal(clock(7.9), '0:07');
+});
+
+test('a screen turned while recording is fitted, not stretched', () => {
+  assert.deepEqual(fitInto(2560, 1520, 1280, 760), { x: 0, y: 0, w: 1280, h: 760 });
+  const turned = fitInto(780, 1688, 1280, 590);
+  assert.ok(Math.abs(turned.w / turned.h - 780 / 1688) < 0.01);
+  assert.equal(turned.h, 590);
 });

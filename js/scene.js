@@ -99,7 +99,10 @@ export class Scene {
     for (const s of this.strings) {
       s.x *= kx; s.y = this.yOf(s.target);
       s.half = clamp(s.half * kx, this.minHalf * 1.2, this.maxHalf);
+      for (const p of s.loops?.end?.points || []) p.v = [p.v[0], clamp(p.v[1] * kx, 1, this.maxHalf)];
     }
+    // What a hand has done so far was measured on the old screen: it must not be put back on the new one.
+    for (const h of this.holds.values()) { h.log = []; delete h.rec; }
     for (const m of this.modules) {
       if (m.docked) { m.x = this.slotX(m); m.y = this.slotY(m); } else { m.x *= kx; m.y *= ky; }
     }
