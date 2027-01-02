@@ -1,5 +1,5 @@
-// The panel of a room: join, who is there, the delay, a click to compare by ear.
-import { SEND_MS, roomIn, newCode, stateOf, guestScene, guestFace, bestOffset, sample, median } from './room.js';
+// The panel of a room: join, who is there, the delay, chat, video, a click to compare by ear.
+import { SEND_MS, roomIn, newCode, stateOf, guestScene, guestFace, bestOffset, sample, median, cleanLine, LINE } from './room.js';
 import { Audio } from './audio.js';
 import { createVideo } from './room-video.js';
 import { drawGuests, inkOf } from './room-draw.js';
@@ -27,20 +27,34 @@ export function setupRoom(scene, { audio, start, retuned, camera }) {
   const go = make('button', { type: 'button' }), link = make('button', { type: 'button' }), beat = make('button', { type: 'button' }), out = make('button', { type: 'button' });
   const toast = make('div', { id: 'roomToast', role: 'status', hidden: true });
   const cam = make('button', { type: 'button' }), videos = make('div', { id: 'roomVideos' });
-  const list = make('ul'), info = make('p', { role: 'status' });
-  const box = make('section', { id: 'room' }, title, name, go, list, info, link, beat, cam, out);
-  document.head.append(make('style', { textContent: '#roomVideos{position:fixed;z-index:3;right:8px;bottom:130px;display:flex;flex-direction:column;gap:6px;pointer-events:none}#roomVideos figure{margin:0;width:200px;border:3px solid;border-radius:14px;overflow:hidden;background:#2a1410}#roomVideos video{display:block;width:100%;transform:scaleX(-1)}#roomVideos figcaption{padding:2px 8px;font:700 13px system-ui;color:#fff1d6}@media(max-width:600px){#roomVideos figure{width:108px}}#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room li span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}#roomToast{position:fixed;z-index:5;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff1d6;color:#2a1410;font-weight:700;white-space:nowrap;pointer-events:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
+  const list = make('ul', { id: 'roomWho' }), info = make('p', { role: 'status' });
+  // The chat lives only on the screens of who is there: nothing is kept.
+  const talk = make('ul', { id: 'roomTalk' }), words = make('input', { maxLength: LINE, autocomplete: 'off', enterKeyHint: 'send' }), post = make('button', { type: 'submit' });
+  const form = make('form', {}, words, post);
+  let unread = 0, postedAt = 0;
+  const box = make('section', { id: 'room' }, title, name, go, list, info, talk, form, link, beat, cam, out);
+  document.head.append(make('style', { textContent: '#roomVideos{position:fixed;z-index:3;right:8px;bottom:130px;display:flex;flex-direction:column;gap:6px;pointer-events:none}#roomVideos figure{margin:0;width:200px;border:3px solid;border-radius:14px;overflow:hidden;background:#2a1410}#roomVideos video{display:block;width:100%;transform:scaleX(-1)}#roomVideos figcaption{padding:2px 8px;font:700 13px system-ui;color:#fff1d6}@media(max-width:600px){#roomVideos figure{width:108px}}#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room{max-height:calc(100% - 180px);overflow-y:auto}#roomTalk{max-height:150px;min-height:0;overflow-y:auto;flex:none;overflow-wrap:anywhere;user-select:text}#roomTalk:empty{display:none}#room form{display:flex;gap:4px}#room form input{flex:1;min-width:0;font-size:16px}#room li button{min-height:26px;font-size:12px;padding:0 8px;margin-left:6px}#roomWho span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}#roomToast{position:fixed;z-index:5;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff1d6;color:#2a1410;font-weight:700;width:max-content;max-width:80vw;pointer-events:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
   // Still a trial: on the public site the panel is there only for who asks for it (?stanze, or a room link).
   if (location.hostname !== 'remvil.github.io' || code || new URLSearchParams(location.search).has('stanze')) document.body.append(box, toast, videos);
   try { name.value = localStorage.getItem('filo-nickname') || ''; } catch { /* no storage */ }
 
   // Who comes and goes, said where it is seen even with the panel folded.
   let toastEnd;
-  function tell(key, who) {
-    toast.textContent = t(key, { name: who });
+  function flash(text) {
+    toast.textContent = text;
     toast.hidden = false;
     clearTimeout(toastEnd);
     toastEnd = setTimeout(() => { toast.hidden = true; }, 5000);
+  }
+  function say(who, ink, text) {
+    const head = make('span', { textContent: `${who}: ` });
+    head.style.cssText = `font-weight:700;color:${ink}`;
+    talk.append(make('li', {}, head, text));
+    while (talk.children.length > 50) talk.firstChild.remove();
+    talk.scrollTop = talk.scrollHeight;
+  }
+  function tell(key, who) {
+    flash(t(key, { name: who }));
     const engine = audio();
     if (engine?.ctx.state === 'running') engine.thump(engine.ctx.currentTime, { from: 660, to: 880, level: 0.2, decay: 0.08 });
   }
@@ -48,12 +62,13 @@ export function setupRoom(scene, { audio, start, retuned, camera }) {
   function paint() {
     const inside = !!socket && !!me;
     const worst = Math.max(...[...players.values()].map(p => median(p.delays) ?? -1), -1);
-    title.textContent = `${closed ? '▸' : '▾'} ${t('room.title')}${closed && worst >= 0 ? ` · ${Math.round(worst)} ms` : ''}`;
+    title.textContent = `${closed ? '▸' : '▾'} ${t('room.title')}${closed && unread ? ` (${unread})` : ''}${closed && worst >= 0 ? ` · ${Math.round(worst)} ms` : ''}`;
     title.setAttribute('aria-expanded', !closed);
     box.classList.toggle('closed', closed);
     name.placeholder = t('room.nickname'); name.hidden = inside;
     go.textContent = t(code ? 'room.join' : 'room.create'); go.hidden = inside;
-    link.textContent = t('room.copy'); link.hidden = beat.hidden = cam.hidden = out.hidden = list.hidden = !inside;
+    link.textContent = t('room.copy'); link.hidden = beat.hidden = cam.hidden = out.hidden = list.hidden = talk.hidden = form.hidden = !inside;
+    words.placeholder = t('room.message'); post.textContent = t('room.send');
     cam.textContent = t(sharing ? 'room.camOn' : 'room.camOff');
     beat.textContent = t(click ? 'room.clickOff' : 'room.clickOn');
     out.textContent = t('room.leave');
@@ -63,7 +78,10 @@ export function setupRoom(scene, { audio, start, retuned, camera }) {
         const ms = median(p.delays);
         const dot = make('span');
         dot.style.background = inkOf(id);                  // the colour they are drawn in
-        return make('li', {}, dot, `${p.name}${id === host ? ' @' : ''}: ${ms === null ? '…' : `${Math.round(ms)} ms`}`);
+        const mute = make('button', { type: 'button', textContent: t(p.muted ? 'room.unmute' : 'room.mute') });
+        mute.setAttribute('aria-pressed', !!p.muted);
+        mute.onclick = () => { p.muted = !p.muted; paint(); };      // their messages, on my screen only
+        return make('li', {}, dot, `${p.name}${id === host ? ' @' : ''}: ${ms === null ? '…' : `${Math.round(ms)} ms`}`, mute);
       }),
     ];
     list.replaceChildren(...rows);
@@ -107,6 +125,7 @@ export function setupRoom(scene, { audio, start, retuned, camera }) {
     const s = socket; socket = null; me = 0; s?.close();
     for (const id of [...players.keys()]) drop(id);
     samples.length = 0; sent = tuned = ''; click = false; sharing = showing = false;
+    talk.replaceChildren(); words.value = ''; words.blur(); unread = 0;
     if (audio()) { audio().origin = null; audio().click = false; audio().restart(); }
     note = why; paint();
   }
@@ -131,6 +150,12 @@ export function setupRoom(scene, { audio, start, retuned, camera }) {
     } else if (!p) return;
     else if (m.t === 'state' && m.s) { p.state = m.s; showTile(p); return play(p); }
     else if (m.t === 'signal') return link2.receive(m.from, m.data);
+    else if (m.t === 'chat') {
+      const text = cleanLine(m.text);
+      if (!text || p.muted) return;
+      say(p.name, inkOf(m.from), text);
+      if (closed) { unread++; flash(`${p.name}: ${text}`); }
+    }
     else if (m.t === 'pluck') {
       const [pitch, force, bright] = Array.isArray(m.p) ? m.p : [];
       if ([pitch, force, bright].every(Number.isFinite)) (p.engine || audio()).pluck({ note: clamp(pitch, 0, 127), force: clamp(force, 0, 1), bright: clamp(bright, 0, 1), delay: 0 });
@@ -163,13 +188,26 @@ export function setupRoom(scene, { audio, start, retuned, camera }) {
   link.onclick = async () => {
     try { await navigator.clipboard.writeText(location.href); link.textContent = t('room.copied'); } catch { prompt(t('room.copy'), location.href); }
   };
-  title.onclick = () => { closed = !closed; paint(); };
+  words.onkeydown = e => { if (e.key === 'Escape') words.blur(); };
+  title.onclick = () => { closed = !closed; unread = 0; paint(); talk.scrollTop = talk.scrollHeight; };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const text = cleanLine(words.value);
+    if (!text || performance.now() - postedAt < 700) return;        // no flooding
+    postedAt = performance.now();
+    send({ t: 'chat', text });
+    say(name.value, '#ffd14d', text);
+    words.value = '';
+    words.blur();                                                   // sent: the hands play again
+  };
   cam.onclick = () => { sharing = !sharing; sent = ''; paint(); };
   beat.onclick = () => { click = !click; audio().click = click; paint(); };
   out.onclick = () => leave();
   paint();
 
   return {
+    // While a message is being written, hands and face are set aside.
+    get writing() { return document.activeElement === words; },
     relabel: paint,
     // Called every frame while playing; "face" is what head and mouth are doing.
     frame(now, face) {

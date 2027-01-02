@@ -5,6 +5,10 @@ import { SOUNDS } from './sounds.js';
 export const SEND_MS = 50;             // at most this often
 const CODE = /^[a-z0-9]{10}$/;
 
+// A chat line as it is shown: one line, no hidden characters, short.
+export const LINE = 200;
+export const cleanLine = text => (typeof text === 'string' ? text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, LINE) : '');
+
 export const roomIn = hash => {
   const code = new URLSearchParams(hash.slice(1)).get('room');
   return code && CODE.test(code) ? code : null;

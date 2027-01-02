@@ -28,6 +28,7 @@ const byTouch = matchMedia('(pointer:coarse)').matches;
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
 let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, nodded = false, wahSeen = false, phase = 0, last = 0;
 let depth = 1;
+let held = {};                                   // head and mouth as they were when writing began
 let live = false, savedAt = 0, news = '', newsUntil = 0;   // live: the stage holds the player's scene, worth saving
 
 function fit() {
@@ -295,6 +296,7 @@ function hint() {
   if (document.body.dataset.panel) return '';
   if (performance.now() < newsUntil) return t(news);
   const hands = tracker.tracks;
+  if (cameraOn && room.writing) return t('room.paused');
   if (loop.looper.state === 'recording') return t('hint.phrase');
   if (scene.mode === 'play') {
     if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : t(cameraOn ? 'hint.wahCamera' : 'hint.wahMouse');
@@ -398,8 +400,11 @@ function frame() {
   if (playing) {
     watchDuo(now);
     if (now - savedAt > 1000) { savedAt = now; store(); }
+    // Writing in the room's chat moves the phone and the face: the camera stops playing until it is over.
+    const writing = room.writing;
+    if (!writing) held = { head: headOn ? tracker.head && { ...tracker.head } : undefined, mouth: tracker.mouth && { ...tracker.mouth } };
     const hands = tracker.tracks;
-    const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), now);
+    const free = handUI.update((writing ? [] : hands).map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), now);
     loop.frame();
     // The phrase is sound: its tempo cannot follow, so the stage keeps to it.
     if (loop.looper.bpm && audio.origin === null && scene.bpm !== loop.looper.bpm) {
@@ -409,19 +414,19 @@ function frame() {
     scene.beat = audio.beat(scene);
     scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], now);
     for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
-    audio.sync(scene, headOn ? tracker.head : undefined);
+    audio.sync(scene, held.head);
     for (const p of scene.plucked.splice(0)) { audio.pluck(p); room.pluck(p); }
-    mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
-    audio.speak(tracker.mouth, mix);
-    room.frame(now, { head: headOn ? tracker.head : undefined, mouth: tracker.mouth, mix,
-      hands: tracker.tracks, pointers: [...(mouse.over ? [mouse] : []), ...fingers.values()] });
-    const bpm = nods && !clip.open && !(loop.looper.bpm && audio.origin === null) && tracker.pose && nods.next(tracker.pose.nod, now);
+    if (!writing) mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
+    audio.speak(held.mouth, mix);
+    room.frame(now, { head: held.head, mouth: held.mouth, mix,
+      hands: writing ? [] : hands, pointers: [...(mouse.over ? [mouse] : []), ...fingers.values()] });
+    const bpm = nods && !writing && !clip.open && !(loop.looper.bpm && audio.origin === null) && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);
     room.draw(painter, top, phase);
     paintTransport();
     wahSeen ||= [...scene.strings, ...scene.leads].some(s => scene.tone(s) < .8);
-    for (const h of hands) top.hand(h, !h.down && !document.body.dataset.panel && scene.pick(h), tracker.duo && h.owner === tracker.people.right ? '#63c7b8' : undefined);
+    for (const h of hands) top.hand(h, !writing && !h.down && !document.body.dataset.panel && scene.pick(h), tracker.duo && h.owner === tracker.people.right ? '#63c7b8' : undefined);
     canvas.style.cursor = mouse.down ? 'grabbing' : scene.pick({ ...mouse, id: 'mouse' }) ? 'grab' : 'crosshair';
     const undo = !scene.strings.length && !!scene.saved;
     if ($('clear').dataset.undo !== String(undo)) {

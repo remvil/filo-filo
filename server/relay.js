@@ -6,7 +6,7 @@ export const PER_SECOND = 80;          // messages from one player; more are dro
 
 export const cleanName = name => String(name ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) || '?';
 
-const RELAYED = new Set(['state', 'pluck', 'tune', 'echo', 'echoed', 'signal']);
+const RELAYED = new Set(['state', 'pluck', 'tune', 'echo', 'echoed', 'signal', 'chat']);
 
 // players: [{ id, name, send(text) }]. Handles one message from "from".
 export function relay(players, from, text, now) {

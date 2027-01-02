@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roomIn, newCode, stateOf, guestScene, guestFace, guestHands, sample, bestOffset, median, gridAt } from '../js/room.js';
+import { roomIn, newCode, stateOf, guestScene, guestFace, guestHands, cleanLine, sample, bestOffset, median, gridAt } from '../js/room.js';
 import { relay, cleanName, hostOf, MAX_BYTES } from '../server/relay.js';
 import { Scene } from '../js/scene.js';
 
@@ -42,6 +42,15 @@ test('the others see my hands and where my things are, on any screen', () => {
   assert.equal(guestScene(scene, sent).strings[0].angle, 0.5);
   assert.ok(JSON.stringify(sent).length < MAX_BYTES / 2);
   assert.deepEqual(guestHands({ h: [[1, 2], 'x'] }), []);
+});
+
+test('a chat line is one short line, and the server passes it on', () => {
+  assert.equal(cleanLine('  ciao\n<b>\u202Etutti  '), 'ciao <b> tutti');
+  assert.equal(cleanLine('x'.repeat(500)).length, 200);
+  assert.equal(cleanLine({}), '');
+  const got = [], players = [1, 2].map(id => ({ id, send: m => got.push(JSON.parse(m)) }));
+  relay(players, players[0], '{"t":"chat","text":"ciao"}', 1);
+  assert.deepEqual(got, [{ t: 'chat', text: 'ciao', from: 1 }]);
 });
 
 test('what arrives from the network is not trusted', () => {
