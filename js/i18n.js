@@ -23,7 +23,7 @@ const it = {
   'note.busy': 'La telecamera è usata da un altro programma. Chiudilo e riprova.',
   'note.failed': 'Non riesco a caricare il riconoscimento delle mani. Ricarica la pagina, oppure prova senza.',
 
-  'start.author': 'Creato da <a href="https://github.com/remvil">remvil</a>',
+  'start.author': 'Creato da <a href="https://github.com/remvil">Remigio Vildacci</a>',
 
   'stats.on': 'Contiamo in modo anonimo cosa si usa di Filo.',
   'stats.off': 'Le statistiche anonime sono spente.',
@@ -188,7 +188,7 @@ const en = {
   'note.busy': 'Another program is using the camera. Close it and try again.',
   'note.failed': 'Hand recognition could not be loaded. Reload the page, or try without it.',
 
-  'start.author': 'Made by <a href="https://github.com/remvil">remvil</a>',
+  'start.author': 'Made by <a href="https://github.com/remvil">Remigio Vildacci</a>',
 
   'stats.on': 'We count anonymously what gets used in Filo.',
   'stats.off': 'Anonymous statistics are off.',
