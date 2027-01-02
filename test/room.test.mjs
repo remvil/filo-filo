@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roomIn, newCode, voicesOf, sample, bestOffset, median, gridAt } from '../js/room.js';
+import { roomIn, newCode, stateOf, guestScene, guestFace, sample, bestOffset, median, gridAt } from '../js/room.js';
 import { relay, cleanName, hostOf, MAX_BYTES } from '../server/relay.js';
 import { Scene } from '../js/scene.js';
 
@@ -12,15 +12,30 @@ test('a room is named by the fragment of the link', () => {
   assert.equal(roomIn('#scene=abc'), null);
 });
 
-test('only voices that can be heard travel', () => {
+test('the others hear my modules, my sound and my face', () => {
   const scene = new Scene();
   scene.resize(1200, 800);
   scene.addString(700, 400, scene.maxHalf / 2, 0);
-  const [voice] = voicesOf(scene);
-  assert.equal(voice.length, 5);
-  assert.ok(voice[2] > 0);
-  scene.strings[0].half = 0;
-  assert.deepEqual(voicesOf(scene), []);
+  scene.sound = 'bell';
+  const [string] = scene.strings, filter = scene.modules.find(m => m.id === 'lowpass');
+  Object.assign(filter, { docked: false, x: string.x, y: string.y, a: 0.2 });
+  const sent = JSON.parse(JSON.stringify(stateOf(scene, { head: { echo: 0.5, bend: 0, shine: 0 }, mouth: { open: 1, wide: 0.5 }, mix: 1 })));
+  const guest = guestScene(scene, sent);
+  assert.equal(guest.sound, 'bell');
+  assert.deepEqual(guest.linksOf(guest.strings[0]).map(m => m.id), ['lowpass']);
+  assert.equal(guest.modules.find(m => m.id === 'lowpass').values(0.2, 0).cutoff, filter.values(0.2, 0).cutoff);
+  assert.equal(guest.modules.find(m => m.id === 'drums').docked, true);
+  assert.equal(guest.level(guest.strings[0]), Math.round(scene.level(string) * 1000) / 1000);
+  assert.deepEqual(guestFace(sent), { head: { echo: 0.5, bend: 0, shine: 0 }, mouth: { open: 1, wide: 0.5 }, mix: 1 });
+});
+
+test('what arrives from the network is not trusted', () => {
+  const guest = guestScene({ bpm: 100, bars: 1 }, { sound: 'toString', v: [[1, 0, 999, 50, 9, -1, 2, 0, 0], ['x']], m: [[5, -3, 1]] });
+  assert.equal(guest.sound, 'synth');
+  assert.equal(guest.strings.length, 1);
+  assert.deepEqual([guest.strings[0].note, guest.strings[0].level, guest.strings[0].morph], [127, 1, 3]);
+  assert.deepEqual([guest.modules[0].a, guest.modules[0].b], [1, 0]);
+  assert.deepEqual(guestFace({}), { head: undefined, mouth: null, mix: 0 });
 });
 
 test('the shortest trip gives the clock offset, and the grid is the same for everyone', () => {

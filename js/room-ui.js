@@ -1,5 +1,6 @@
 // The panel of a room: join, who is there, the delay, a click to compare by ear.
-import { SEND_MS, roomIn, newCode, voicesOf, bestOffset, sample, median } from './room.js';
+import { SEND_MS, roomIn, newCode, stateOf, guestScene, guestFace, bestOffset, sample, median } from './room.js';
+import { Audio } from './audio.js';
 import { SCALES } from './scales.js';
 import { t } from './i18n.js';
 
@@ -11,7 +12,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export function setupRoom(scene, { audio, start, retuned }) {
   let code = roomIn(location.hash), socket = null, me = 0, host = 0, t0 = 0, offset = 0, note = '';
   let sent = '', sentAt = 0, tuned = '', echoAt = 0, pingAt = 0, originAt = 0, click = false;
-  const players = new Map(), samples = [];           // id -> { name, delays }
+  const players = new Map(), samples = [];           // id -> { name, delays, state, engine }
   let closed = false;                                // folded away, to leave the stage free
 
   const make = (tag, props = {}, ...inside) => {
@@ -50,13 +51,25 @@ export function setupRoom(scene, { audio, start, retuned }) {
     info.textContent = note ? t(note) : inside && !players.size ? t('room.alone') : inside ? t('room.delay') : '';
   }
 
+  // Play what another player last sent, on an engine of their own.
+  function play(p) {
+    const mine = audio();
+    if (!p.state || !mine) return;
+    p.engine ||= new Audio(mine);
+    p.engine.origin = mine.origin;
+    const { head, mouth, mix } = guestFace(p.state);
+    p.engine.sync(guestScene(scene, p.state), head);
+    p.engine.speak(mouth, mix);
+  }
+  const drop = id => { players.get(id)?.engine?.destroy(); players.delete(id); };
+
   const send = data => { if (socket?.readyState === 1) socket.send(JSON.stringify(data)); };
   const ping = () => send({ t: 'ping', c: performance.now() });
 
   function leave(why = '') {
     const s = socket; socket = null; me = 0; s?.close();
-    for (const id of players.keys()) audio()?.remote(id, []);
-    players.clear(); samples.length = 0; sent = tuned = ''; click = false;
+    for (const id of [...players.keys()]) drop(id);
+    samples.length = 0; sent = tuned = ''; click = false;
     if (audio()) { audio().origin = null; audio().click = false; audio().restart(); }
     note = why; paint();
   }
@@ -71,21 +84,17 @@ export function setupRoom(scene, { audio, start, retuned }) {
       for (let i = 0; i < 5; i++) setTimeout(ping, i * 200);
     } else if (m.t === 'full') return leave('room.full');
     else if (m.t === 'join') { players.set(m.id, { name: m.name, delays: [] }); tuned = sent = ''; }
-    else if (m.t === 'leave') { audio()?.remote(m.id, []); players.delete(m.id); host = m.host; tuned = ''; }
+    else if (m.t === 'leave') { drop(m.id); host = m.host; tuned = ''; }
     else if (m.t === 'pong') {
       samples.push(sample(m.c, performance.now(), m.now));
       if (samples.length > 20) samples.shift();
       offset = bestOffset(samples);
       return;
     } else if (!p) return;
-    else if (m.t === 'state' && Array.isArray(m.v)) {
-      const voices = m.v.slice(0, 16).filter(v => Array.isArray(v) && v.length === 5 && v.every(Number.isFinite));
-      // Never trust what arrives: keep pitch and volume within what a string can do.
-      return audio().remote(m.from, voices.map(([id, n, level, morph, tone]) => [id, clamp(n, 0, 127), clamp(level, 0, 0.5), clamp(morph, 0, 3), clamp(tone, 0, 1)]));
-    }
+    else if (m.t === 'state' && m.s) { p.state = m.s; return play(p); }
     else if (m.t === 'pluck') {
       const [pitch, force, bright] = Array.isArray(m.p) ? m.p : [];
-      if ([pitch, force, bright].every(Number.isFinite)) audio().pluck({ note: clamp(pitch, 0, 127), force: clamp(force, 0, 1), bright: clamp(bright, 0, 1), delay: 0 });
+      if ([pitch, force, bright].every(Number.isFinite)) (p.engine || audio()).pluck({ note: clamp(pitch, 0, 127), force: clamp(force, 0, 1), bright: clamp(bright, 0, 1), delay: 0 });
       return;
     } else if (m.t === 'tune' && m.from === host) {
       const scale = SCALES.find(s => s.id === m.scale);
@@ -122,8 +131,8 @@ export function setupRoom(scene, { audio, start, retuned }) {
 
   return {
     relabel: paint,
-    // Called every frame while playing.
-    frame(now) {
+    // Called every frame while playing; "face" is what head and mouth are doing.
+    frame(now, face) {
       if (!me || !socket) return;
       const engine = audio();
       if (now - pingAt > 5000) { pingAt = now; ping(); }
@@ -138,9 +147,10 @@ export function setupRoom(scene, { audio, start, retuned }) {
         const tune = { t: 'tune', scale: scene.scale.id, root: scene.root, bpm: scene.bpm, bars: scene.bars };
         if (JSON.stringify(tune) !== tuned && players.size) { tuned = JSON.stringify(tune); send(tune); }
       }
+      for (const p of players.values()) play(p);
       if (now - sentAt >= SEND_MS && players.size) {
-        const v = voicesOf(scene), text = JSON.stringify(v);
-        if (text !== sent) { sent = text; sentAt = now; send({ t: 'state', v }); }
+        const state = stateOf(scene, face), text = JSON.stringify(state);
+        if (text !== sent) { sent = text; sentAt = now; send({ t: 'state', s: state }); }
       }
     },
     pluck(p) { if (players.size) send({ t: 'pluck', p: [p.note, p.force, p.bright] }); },

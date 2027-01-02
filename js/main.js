@@ -410,9 +410,9 @@ function frame() {
     for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
     audio.sync(scene, headOn ? tracker.head : undefined);
     for (const p of scene.plucked.splice(0)) { audio.pluck(p); room.pluck(p); }
-    room.frame(now);
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
+    room.frame(now, { head: headOn ? tracker.head : undefined, mouth: tracker.mouth, mix });
     const bpm = nods && !clip.open && !(loop.looper.bpm && audio.origin === null) && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);

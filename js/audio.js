@@ -13,14 +13,14 @@ const AHEAD = 0.12;               // seconds of events scheduled in advance
 const SWEEP = 3000;               // cents an envelope opens the filter
 
 export class Audio {
-  constructor() {
-    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  // With a "host", this is the engine of another player of the room: same sound card, heard through the host.
+  constructor(host = null) {
+    const ctx = this.ctx = host ? host.ctx : new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     this.voices = new Map();
     this.last = new Map();        // AudioParam -> last value sent
     this.muted = false;
     this.origin = null;           // in a room: the audio time of tick 0, the same beat for everyone
     this.click = false;           // a tick on every beat, to hear whether two devices are together
-    this.others = new Map();      // the voices of the other players
     this.clock = { tick: 0, next: 0, on: false, index: 0, cells: [] };
     this.pulse = { ids: [], ticks: 6, gate: 0.3 };
     this.env = null;              // { attack, decay } when an envelope is on stage
@@ -47,9 +47,10 @@ export class Audio {
     this.cuts = new Map();
     this.cutId = 0;
     this.canLoop = false;
-    this.listen(live);
-    limiter.connect(ctx.destination);
+    if (!host) this.listen(live);
+    limiter.connect(host ? host.guests : ctx.destination);
     this.out = limiter;
+    if (!host) { this.guests = new GainNode(ctx); this.guests.connect(limiter); }   // where the others come in
     // Drums skip the talk box and the echo: the beat stays put whatever the face does.
     this.drums = new GainNode(ctx, { gain: 0.8 });
     this.drums.connect(limiter);
@@ -145,6 +146,7 @@ export class Audio {
     this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02);
     this.drums.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.02);
     this.loopOut.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.02);
+    this.guests?.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.02);
   }
 
   // Send a value only when it changed, so automation lists stay short.
@@ -316,37 +318,14 @@ export class Audio {
     this.set(box.f2.frequency, 750 * 3.2 ** wide, 0.02);
   }
 
-  // ---- the other players of a room: plain voices, [id, note, level, wave, wrist filter]
-  remote(player, voices) {
-    const now = this.ctx.currentTime, seen = new Set();
-    for (const [id, note, level, morph, tone] of voices) {
-      const key = `${player}:${id}`;
-      seen.add(key);
-      let v = this.others.get(key);
-      if (!v) {
-        const low = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: OPEN }), amp = new GainNode(this.ctx, { gain: 0 });
-        const oscs = WAVES.map(w => {
-          const osc = new OscillatorNode(this.ctx, { type: w.id, frequency: noteToHz(note) }), gain = new GainNode(this.ctx, { gain: 0 });
-          osc.connect(gain).connect(low); osc.start();
-          return { osc, gain };
-        });
-        low.connect(amp).connect(this.strings);
-        this.others.set(key, v = { low, amp, oscs });
-      }
-      v.amp.gain.setTargetAtTime(level * 0.8, now, 0.03);
-      v.low.frequency.setTargetAtTime(WAH_LOW * (OPEN / WAH_LOW) ** tone, now, 0.02);
-      v.oscs.forEach(({ osc, gain }, i) => {
-        osc.frequency.setTargetAtTime(noteToHz(note), now, 0.01);
-        gain.gain.setTargetAtTime(Math.max(0, 1 - Math.abs(morph - i)) * TRIM[i], now, 0.02);
-      });
-    }
-    for (const [key, v] of this.others) {
-      if (!key.startsWith(`${player}:`) || seen.has(key)) continue;
-      this.others.delete(key);
-      v.amp.gain.setTargetAtTime(0, now, 0.05);
-      v.oscs.forEach(({ osc }) => osc.stop(now + 0.5));
-      setTimeout(() => v.amp.disconnect(), 800);
-    }
+  // A player left the room: silence their engine and let it go.
+  destroy() {
+    clearInterval(this.timer);
+    for (const [id, v] of this.voices) this.stop(id, v);
+    setTimeout(() => {
+      this.bend.stop(); this.vibrato.stop(); this.wave.stop();
+      this.feedback.disconnect(); this.out.disconnect();
+    }, 900);
   }
 
   // ---- harp
