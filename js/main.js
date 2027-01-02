@@ -412,10 +412,12 @@ function frame() {
     for (const p of scene.plucked.splice(0)) { audio.pluck(p); room.pluck(p); }
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
-    room.frame(now, { head: headOn ? tracker.head : undefined, mouth: tracker.mouth, mix });
+    room.frame(now, { head: headOn ? tracker.head : undefined, mouth: tracker.mouth, mix,
+      hands: tracker.tracks, pointers: [...(mouse.over ? [mouse] : []), ...fingers.values()] });
     const bpm = nods && !clip.open && !(loop.looper.bpm && audio.origin === null) && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);
+    room.draw(painter, top, phase);
     paintTransport();
     wahSeen ||= [...scene.strings, ...scene.leads].some(s => scene.tone(s) < .8);
     for (const h of hands) top.hand(h, !h.down && !document.body.dataset.panel && scene.pick(h), tracker.duo && h.owner === tracker.people.right ? '#63c7b8' : undefined);

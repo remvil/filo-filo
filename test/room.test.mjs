@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roomIn, newCode, stateOf, guestScene, guestFace, sample, bestOffset, median, gridAt } from '../js/room.js';
+import { roomIn, newCode, stateOf, guestScene, guestFace, guestHands, sample, bestOffset, median, gridAt } from '../js/room.js';
 import { relay, cleanName, hostOf, MAX_BYTES } from '../server/relay.js';
 import { Scene } from '../js/scene.js';
 
@@ -29,8 +29,23 @@ test('the others hear my modules, my sound and my face', () => {
   assert.deepEqual(guestFace(sent), { head: { echo: 0.5, bend: 0, shine: 0 }, mouth: { open: 1, wide: 0.5 }, mix: 1 });
 });
 
+test('the others see my hands and where my things are, on any screen', () => {
+  const scene = new Scene();
+  scene.resize(1200, 800);
+  scene.addString(700, 400, scene.maxHalf / 2, 0.5);
+  const hand = { down: true, pts: Array.from({ length: 21 }, (_, i) => ({ x: 600 + i, y: 400 })) };
+  const sent = JSON.parse(JSON.stringify(stateOf(scene, { hands: [hand], pointers: [{ x: scene.tray, y: 400, down: false }] })));
+  const [seen, mouse] = guestHands(sent);
+  assert.equal(seen.pts.length, 21);
+  assert.equal(seen.down, true);
+  assert.deepEqual(mouse, { down: false, pts: [{ x: 0, y: 0.5 }] });
+  assert.equal(guestScene(scene, sent).strings[0].angle, 0.5);
+  assert.ok(JSON.stringify(sent).length < MAX_BYTES / 2);
+  assert.deepEqual(guestHands({ h: [[1, 2], 'x'] }), []);
+});
+
 test('what arrives from the network is not trusted', () => {
-  const guest = guestScene({ bpm: 100, bars: 1 }, { sound: 'toString', v: [[1, 0, 999, 50, 9, -1, 2, 0, 0], ['x']], m: [[5, -3, 1]] });
+  const guest = guestScene({ bpm: 100, bars: 1 }, { sound: 'toString', v: [[1, 0, 999, 50, 9, -1, 2, 0, 0, 0, 0], ['x']], m: [[5, -3, 1, 0, 0]] });
   assert.equal(guest.sound, 'synth');
   assert.equal(guest.strings.length, 1);
   assert.deepEqual([guest.strings[0].note, guest.strings[0].level, guest.strings[0].morph], [127, 1, 3]);

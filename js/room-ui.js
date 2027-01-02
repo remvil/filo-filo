@@ -1,6 +1,7 @@
 // The panel of a room: join, who is there, the delay, a click to compare by ear.
 import { SEND_MS, roomIn, newCode, stateOf, guestScene, guestFace, bestOffset, sample, median } from './room.js';
 import { Audio } from './audio.js';
+import { drawGuests, inkOf } from './room-draw.js';
 import { SCALES } from './scales.js';
 import { t } from './i18n.js';
 
@@ -22,12 +23,24 @@ export function setupRoom(scene, { audio, start, retuned }) {
   };
   const title = make('button', { type: 'button' }), name = make('input', { maxLength: 16, autocomplete: 'nickname' });
   const go = make('button', { type: 'button' }), link = make('button', { type: 'button' }), beat = make('button', { type: 'button' }), out = make('button', { type: 'button' });
+  const toast = make('div', { id: 'roomToast', role: 'status', hidden: true });
   const list = make('ul'), info = make('p', { role: 'status' });
   const box = make('section', { id: 'room' }, title, name, go, list, info, link, beat, out);
-  document.head.append(make('style', { textContent: '#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
+  document.head.append(make('style', { textContent: '#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room li span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}#roomToast{position:fixed;z-index:5;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff1d6;color:#2a1410;font-weight:700;white-space:nowrap;pointer-events:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
   // Still a trial: on the public site the panel is there only for who asks for it (?stanze, or a room link).
-  if (location.hostname !== 'remvil.github.io' || code || new URLSearchParams(location.search).has('stanze')) document.body.append(box);
+  if (location.hostname !== 'remvil.github.io' || code || new URLSearchParams(location.search).has('stanze')) document.body.append(box, toast);
   try { name.value = localStorage.getItem('filo-nickname') || ''; } catch { /* no storage */ }
+
+  // Who comes and goes, said where it is seen even with the panel folded.
+  let toastEnd;
+  function tell(key, who) {
+    toast.textContent = t(key, { name: who });
+    toast.hidden = false;
+    clearTimeout(toastEnd);
+    toastEnd = setTimeout(() => { toast.hidden = true; }, 5000);
+    const engine = audio();
+    if (engine?.ctx.state === 'running') engine.thump(engine.ctx.currentTime, { from: 660, to: 880, level: 0.2, decay: 0.08 });
+  }
 
   function paint() {
     const inside = !!socket && !!me;
@@ -44,7 +57,9 @@ export function setupRoom(scene, { audio, start, retuned }) {
       make('li', { textContent: `${name.value} (${t('room.you')})${me === host ? ' @' : ''}` }),
       ...[...players].map(([id, p]) => {
         const ms = median(p.delays);
-        return make('li', { textContent: `${p.name}${id === host ? ' @' : ''}: ${ms === null ? '…' : `${Math.round(ms)} ms`}` });
+        const dot = make('span');
+        dot.style.background = inkOf(id);                  // the colour they are drawn in
+        return make('li', {}, dot, `${p.name}${id === host ? ' @' : ''}: ${ms === null ? '…' : `${Math.round(ms)} ms`}`);
       }),
     ];
     list.replaceChildren(...rows);
@@ -80,11 +95,12 @@ export function setupRoom(scene, { audio, start, retuned }) {
       ({ id: me, host, t0 } = m);
       offset = m.now - performance.now();
       for (const peer of m.peers) players.set(peer.id, { name: peer.name, delays: [] });
+      if (m.peers.length) tell('room.with', m.peers.map(peer => peer.name).join(', '));
       audio().restart();
       for (let i = 0; i < 5; i++) setTimeout(ping, i * 200);
     } else if (m.t === 'full') return leave('room.full');
-    else if (m.t === 'join') { players.set(m.id, { name: m.name, delays: [] }); tuned = sent = ''; }
-    else if (m.t === 'leave') { drop(m.id); host = m.host; tuned = ''; }
+    else if (m.t === 'join') { players.set(m.id, { name: m.name, delays: [] }); tuned = sent = ''; tell('room.came', m.name); }
+    else if (m.t === 'leave') { if (players.has(m.id)) tell('room.went', players.get(m.id).name); drop(m.id); host = m.host; tuned = ''; }
     else if (m.t === 'pong') {
       samples.push(sample(m.c, performance.now(), m.now));
       if (samples.length > 20) samples.shift();
@@ -154,6 +170,9 @@ export function setupRoom(scene, { audio, start, retuned }) {
       }
     },
     pluck(p) { if (players.size) send({ t: 'pluck', p: [p.note, p.force, p.bright] }); },
+    draw(under, over, phase) {
+      if (me && socket) drawGuests(under, over, scene, [...players].map(([id, p]) => ({ id, ...p })), phase);
+    },
     // The stage was left: so is the room.
     stop() { if (socket) leave(); },
   };

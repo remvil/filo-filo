@@ -16,18 +16,26 @@ export function newCode(random = n => crypto.getRandomValues(new Uint8Array(n)))
 const round = v => Math.round(v * 1000) / 1000;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-// What the others need to sound like me. Strings and theremin voices:
-// [id, x, note, volume, wave, wrist filter, resonance, linked modules as bits, 1 if theremin].
-// Plus the sound of the scene, whether the clock runs, the modules on stage and what face and head do.
-export function stateOf(scene, { head, mouth, mix = 0 } = {}) {
+// Places travel as shares of the stage right of the tray, so they fit any screen.
+const across = (scene, x) => round((x - scene.tray) / (scene.w - scene.tray));
+
+// What the others need to hear and see me. Strings and theremin voices:
+// [id, x, note, volume, wave, wrist filter, resonance, linked modules as bits, 1 if theremin, half length, angle].
+// Plus the sound of the scene, whether the clock runs, the modules, face and head, and the hands:
+// [pinching, x, y of each of the 21 points], or [pinching, x, y] for a mouse or a finger. Never the picture.
+export function stateOf(scene, { head, mouth, mix = 0, hands = [], pointers = [] } = {}) {
+  const down = y => round(y / scene.h);
   const voices = [...scene.strings, ...scene.leads].map(s => {
     const level = s.lead ? (s.by ? 0.42 : 0) : scene.closing(s) ? 0 : scene.level(s);
     const links = scene.linksOf(s).reduce((bits, m) => bits | 1 << MODULES.findIndex(d => d.id === m.id), 0);
-    return [s.id, Math.round(s.x), round(s.note), round(level), round(s.morph), round(scene.tone(s)), round(s.spread), links, s.lead ? 1 : 0];
+    return [s.id, across(scene, s.x), round(s.note), round(level), round(s.morph), round(scene.tone(s)), round(s.spread), links, s.lead ? 1 : 0,
+      round((s.half || 0) / scene.unit), round(s.angle || 0)];
   });
   return {
     sound: scene.sound, run: scene.running ? 1 : 0, v: voices,
-    m: scene.modules.map(m => [round(m.a), round(m.b), m.docked ? 0 : 1]),
+    m: scene.modules.map(m => [round(m.a), round(m.b), m.docked ? 0 : 1, across(scene, m.x || 0), down(m.y || 0)]),
+    h: [...hands.map(h => [h.down ? 1 : 0, ...h.pts.flatMap(p => [across(scene, p.x), down(p.y)])]),
+      ...pointers.map(p => [p.down ? 1 : 0, across(scene, p.x), down(p.y)])].slice(0, 4),
     head: head ? [round(head.echo), round(head.bend), round(head.shine)] : null,
     mouth: mouth && mix > 0 ? [round(mouth.open), round(mouth.wide), round(mix)] : null,
   };
@@ -39,21 +47,28 @@ const numbers = (row, length) => Array.isArray(row) && row.length === length && 
 // Nothing that arrives is trusted: whatever is out of range is brought back or thrown away.
 export function guestScene({ bpm, bars }, data) {
   const modules = MODULES.map((def, i) => {
-    const row = numbers(data.m?.[i], 3) ? data.m[i] : [def.a, def.b, 0];
-    return { ...def, a: clamp(row[0], 0, 1), b: clamp(row[1], 0, 1), docked: !row[2] };
+    const row = numbers(data.m?.[i], 5) ? data.m[i] : [def.a, def.b, 0, 0, 0];
+    return { ...def, a: clamp(row[0], 0, 1), b: clamp(row[1], 0, 1), docked: !row[2], x: clamp(row[3], -0.5, 1.5), y: clamp(row[4], 0, 1) };
   });
   const strings = [], leads = [];
   for (const row of Array.isArray(data.v) ? data.v.slice(0, 16) : []) {
-    if (!numbers(row, 9)) continue;
-    const [id, x, note, level, morph, tone, spread, links, lead] = row;
+    if (!numbers(row, 11)) continue;
+    const [id, x, note, level, morph, tone, spread, links, lead, half, angle] = row;
     (lead ? leads : strings).push({ id, x, note: clamp(note, 0, 127), level: clamp(level, 0, 1), morph: clamp(morph, 0, 3), tone: clamp(tone, 0, 1),
-      spread: clamp(spread, 0, 1), links: modules.filter((m, i) => links >> i & 1), lead: !!lead, by: lead && level > 0 });
+      spread: clamp(spread, 0, 1), links: modules.filter((m, i) => links >> i & 1), lead: !!lead, by: lead && level > 0,
+      half: clamp(half, 0, 1), angle: clamp(angle, -100, 100) });
   }
   return {
     bpm, bars, advance: false,                 // their notes already follow their chords
     running: !!data.run, sound: Object.hasOwn(SOUNDS, data.sound) ? data.sound : 'synth', strings, leads, modules,
     linksOf: s => s.links, level: s => s.level, tone: s => s.tone, closing: () => false,
   };
+}
+
+export function guestHands(data) {
+  return (Array.isArray(data.h) ? data.h.slice(0, 4) : []).filter(row => numbers(row, 43) || numbers(row, 3)).map(([down, ...flat]) => ({
+    down: !!down, pts: Array.from({ length: flat.length / 2 }, (_, i) => ({ x: clamp(flat[2 * i], -0.5, 1.5), y: clamp(flat[2 * i + 1], -0.5, 1.5) })),
+  }));
 }
 
 export function guestFace(data) {
