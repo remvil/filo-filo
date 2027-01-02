@@ -27,8 +27,9 @@ Sostituisci le righe superate, non aggiungere storia: quella sta in git. Nessun 
 ## Manuale (`guida.html`)
 - Pagina autonoma, stesso stile dell'app, leggibile da telefono, collegata dalla schermata iniziale.
 - Ordine: suona in un minuto → i gesti → i tre modi → i moduli → viso e testa → mouse e telefono → se qualcosa non va → privacy.
+- Sezioni richiudibili, aperta solo la prima; fili in trasparenza sullo sfondo, fermi con «riduci movimento».
 - Ogni voce: cosa fai, cosa senti, un disegno semplice se aiuta. Frasi brevi, niente termini tecnici.
-- Tono impersonale e nomi dei pulsanti identici all'interfaccia.
+- Si dà del tu, con tono semplice e rassicurante; nomi dei pulsanti identici all'interfaccia.
 - Descrivi solo ciò che esiste nel codice. La grafica nuova si mostra a remvil prima di pubblicarla.
 
 ## Issue

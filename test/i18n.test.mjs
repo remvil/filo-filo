@@ -71,5 +71,5 @@ test('the guide calls things as the interface does, in both languages', () => {
     for (const [, key, name] of names(l)) assert.equal(name, STRINGS[l][key]?.match(/<b>(.*?)<\/b>/)?.[1] ?? STRINGS[l][key], `${l}: ${key}`);
   }
   assert.deepEqual(names('en').map(n => n[1]), names('it').map(n => n[1]));
-  assert.deepEqual(part('en').match(/<(h1|h2|h3|p|ul|ol|li|dt|tr|svg)\b/g), part('it').match(/<(h1|h2|h3|p|ul|ol|li|dt|tr|svg)\b/g));
+  assert.deepEqual(part('en').match(/<(h1|h2|h3|p|ul|ol|li|tr|svg|details|summary)\b/g), part('it').match(/<(h1|h2|h3|p|ul|ol|li|tr|svg|details|summary)\b/g));
 });

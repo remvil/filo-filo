@@ -5,107 +5,161 @@
 @font-face{font-family:"Familjen Grotesk";font-weight:500 700;font-display:swap;src:url(fonts/familjen-grotesk-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Familjen Grotesk";font-weight:500 700;font-display:swap;src:url(fonts/familjen-grotesk-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{--cream:#fff1d6}*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0 auto;max-width:680px;padding:32px 20px 56px;background:#2a1410;color:var(--cream);color-scheme:dark;font:500 17px/1.55 "Familjen Grotesk",system-ui,sans-serif}
-[hidden]{display:none!important}h1{line-height:1.1;font-size:36px;margin:18px 0 12px}h2{font-size:24px;margin:44px 0 10px;scroll-margin-top:12px}h3{font-size:18px;margin:18px 0 6px}
+html{background:#2a1410}body{margin:0 auto;max-width:680px;padding:32px 20px 56px;color:var(--cream);color-scheme:dark;font:500 17px/1.55 "Familjen Grotesk",system-ui,sans-serif}
+[hidden]{display:none!important}h1{line-height:1.1;font-size:36px;margin:18px 0 12px}h2{font-size:21px;line-height:1.3;margin:0}h3{font-size:18px;margin:18px 0 6px}
 a{color:#ffd14d}p,ul,ol,dl{margin:0 0 14px}ul,ol{padding-left:22px}li{margin-bottom:6px}em{font-style:normal;font-weight:700;color:#ffd14d}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}nav a{padding:8px 14px;border-radius:20px;background:#5a2d20;color:var(--cream);text-decoration:none;font-size:15px}
 .rows{list-style:none;padding:0}.rows li{display:flex;gap:16px;align-items:center;padding:14px 0;border-top:1px solid #5a2d20;margin:0}
 .rows b,.rows span{display:block}.rows .art{flex:0 0 128px}.rows li>div:only-child{padding-left:144px}
 .art{width:160px;height:auto;color:var(--cream);display:block}section>.art{margin:0 0 8px}
 table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.35}th,td{text-align:left;vertical-align:top;padding:9px 8px 9px 0;border-top:1px solid #5a2d20}th{color:#d8b9a4;font-weight:600}
-dt{font-weight:700}dd{margin:0 0 12px}
 @media(max-width:539px){body{font-size:16px}h1{font-size:30px}.rows li{gap:12px}.rows .art{flex-basis:88px;width:88px}.rows li>div:only-child{padding-left:100px}table{font-size:13px}}
+.help a{font-weight:700}
+details{scroll-margin-top:12px}main>details{margin:0 0 10px;border-radius:18px;background:#3b1e17e6}
+summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;min-height:56px;padding:12px 18px;border-radius:18px}
+summary::-webkit-details-marker{display:none}summary:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+summary::after{content:"+";flex:none;font-size:26px;line-height:1;color:#ffd14d}details[open]>summary::after{content:"−"}
+.body{padding:0 18px 6px}details[open]>.body{animation:open .25s ease-out}
+.q{border-top:1px solid #5a2d20}.q summary{min-height:48px;padding:10px 0;border-radius:6px;font-weight:700}.q p{padding-bottom:4px}
+.back{margin:18px 0}
+.threads{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.thread{position:absolute;left:0;height:60px;opacity:.2;transform:translateX(var(--x));animation:drift linear infinite}
+.thread g{transform-origin:50% 50%;animation:pluck 2.6s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-340px)}to{transform:translateX(100vw)}}
+@keyframes pluck{from{transform:scaleY(1)}to{transform:scaleY(-1)}}
+@keyframes open{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.thread,.thread g,details[open]>.body{animation:none}}
 </style></head><body>
 <!-- Every name of a button or module is marked with data-ui: a test keeps it equal to js/i18n.js. -->
+<div class="threads" aria-hidden="true"><svg class="thread" style="top:8%;width:260px;color:#ffd14d;--x:9vw;animation-duration:34s;animation-delay:-4s" viewBox="0 0 260 60"><g><path d="M10 30q30 -26 60 0t60 0t60 0t60 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="30" r="8" fill="currentColor"/><circle cx="250" cy="30" r="8" fill="currentColor"/></g></svg><svg class="thread" style="top:27%;width:180px;color:#ff9ea9;--x:69vw;animation-duration:47s;animation-delay:-30s" viewBox="0 0 180 60"><g><path d="M10 30q20 -26 40 0t40 0t40 0t40 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="30" r="8" fill="currentColor"/><circle cx="170" cy="30" r="8" fill="currentColor"/></g></svg><svg class="thread" style="top:46%;width:320px;color:#ff5a36;--x:39vw;animation-duration:41s;animation-delay:-17s" viewBox="0 0 320 60"><g><path d="M10 30q37.5 -26 75 0t75 0t75 0t75 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="30" r="8" fill="currentColor"/><circle cx="310" cy="30" r="8" fill="currentColor"/></g></svg><svg class="thread" style="top:66%;width:220px;color:#63c7b8;--x:18vw;animation-duration:53s;animation-delay:-8s" viewBox="0 0 220 60"><g><path d="M10 30q25 -26 50 0t50 0t50 0t50 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="30" r="8" fill="currentColor"/><circle cx="210" cy="30" r="8" fill="currentColor"/></g></svg><svg class="thread" style="top:86%;width:280px;color:#ff9642;--x:60vw;animation-duration:38s;animation-delay:-26s" viewBox="0 0 280 60"><g><path d="M10 30q32.5 -26 65 0t65 0t65 0t65 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="30" r="8" fill="currentColor"/><circle cx="270" cy="30" r="8" fill="currentColor"/></g></svg></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="make" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="80" cy="34" r="7" fill="#fff1d6" stroke="none"/><circle cx="80" cy="50" r="7" fill="#fff1d6" stroke="none"/><circle cx="80" cy="42" r="24" stroke-dasharray="6 8" opacity=".6"/></g></symbol><symbol id="pull" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M45 40q8.75 -14 17.5 0t17.5 0t17.5 0t17.5 0" stroke="#ffd14d"/><circle cx="45" cy="40" r="5" fill="#ffd14d" stroke="none"/><circle cx="115" cy="40" r="5" fill="#ffd14d" stroke="none"/><path d="M40 62L12 62M12 62L19 67M12 62L19 57" opacity=".75"/><path d="M120 62L148 62M148 62L141 57M148 62L141 67" opacity=".75"/><circle cx="45" cy="32" r="7" fill="#fff1d6" stroke="none"/><circle cx="45" cy="48" r="7" fill="#fff1d6" stroke="none"/><circle cx="115" cy="32" r="7" fill="#fff1d6" stroke="none"/><circle cx="115" cy="48" r="7" fill="#fff1d6" stroke="none"/></g></symbol><symbol id="move" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 40q15.0 -14 30.0 0t30.0 0t30.0 0t30.0 0" stroke="#ffd14d"/><circle cx="20" cy="40" r="5" fill="#ffd14d" stroke="none"/><circle cx="140" cy="40" r="5" fill="#ffd14d" stroke="none"/><path d="M80 28L80 6M80 6L75 13M80 6L85 13" opacity=".75"/><path d="M80 54L80 74M80 74L85 67M80 74L75 67" opacity=".75"/><circle cx="80" cy="32" r="7" fill="#fff1d6" stroke="none"/><circle cx="80" cy="48" r="7" fill="#fff1d6" stroke="none"/></g></symbol><symbol id="shape" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M35 40q10.0 -14 20.0 0t20.0 0t20.0 0t20.0 0" stroke="#ffd14d"/><circle cx="35" cy="40" r="5" fill="#ffd14d" stroke="none"/><circle cx="115" cy="40" r="5" fill="#ffd14d" stroke="none"/><path d="M128 24a22 22 0 0 1 0 32" opacity=".75"/><path d="M128 56l11 -1M128 56l4 -10" opacity=".75"/><circle cx="115" cy="32" r="7" fill="#fff1d6" stroke="none"/><circle cx="115" cy="48" r="7" fill="#fff1d6" stroke="none"/></g></symbol><symbol id="remove" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M26 8v64" stroke-dasharray="6 8" opacity=".6"/><path d="M72 40q8.75 -14 17.5 0t17.5 0t17.5 0t17.5 0" stroke="#ffd14d"/><circle cx="72" cy="40" r="5" fill="#ffd14d" stroke="none"/><circle cx="142" cy="40" r="5" fill="#ffd14d" stroke="none"/><path d="M64 40L34 40M34 40L41 45M34 40L41 35" opacity=".75"/></g></symbol><symbol id="module" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 40q8.75 -14 17.5 0t17.5 0t17.5 0t17.5 0" stroke="#ffd14d"/><circle cx="20" cy="40" r="5" fill="#ffd14d" stroke="none"/><circle cx="90" cy="40" r="5" fill="#ffd14d" stroke="none"/><path d="M55 40Q85 72 112 46" stroke="#63c7b8" stroke-dasharray="4 7"/><circle cx="126" cy="40" r="17" fill="#5a2d20" stroke="#63c7b8"/><path d="M126 40l17 -20" stroke="#63c7b8"/><circle cx="143" cy="20" r="5" fill="#fff1d6" stroke="none"/></g></symbol><symbol id="head" viewBox="0 0 160 80"><g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="80" cy="42" r="24"/><path d="M70 38h.1M90 38h.1M72 52q8 5 16 0"/><path d="M48 42L20 42M20 42L27 47M20 42L27 37" opacity=".75"/><path d="M112 42L140 42M140 42L133 37M140 42L133 47" opacity=".75"/></g></symbol></svg>
 <main lang="it">
 <p class="back"><a href="./">Torna a Filo Filo</a></p>
 <h1>Come si suona Filo Filo</h1>
-<p>Un filo teso tra le dita è una nota. La telecamera guarda le mani e il viso; senza telecamera bastano il mouse o le dita.</p>
-<nav><a href="#it-start">Suonare in un minuto</a><a href="#it-gestures">I gesti</a><a href="#it-modes">I tre modi</a><a href="#it-modules">I moduli</a><a href="#it-buttons">Pulsanti e menu</a><a href="#it-face">Viso e testa</a><a href="#it-two">Suonare in due</a><a href="#it-mouse">Mouse e telefono</a><a href="#it-trouble">Se qualcosa non va</a><a href="#it-privacy">Privacy</a></nav>
-<section id="it-start"><h2>Suonare in un minuto</h2>
-<ol><li>Premere <em data-ui="start.camera">Accendi la telecamera</em> e dare il permesso.</li><li>Si apre la pagina <em data-ui="menu.examples">Esempi</em>: pizzicare un riquadro, per esempio <em data-ui="patch.night">Notte in città</em>.</li><li>Pizzicare, cioè unire pollice e indice, il centro di un filo.</li><li>Muovere la mano su e giù: la nota sale e scende. Aprire le dita per lasciare.</li></ol>
-</section>
-<section id="it-gestures"><h2>I gesti</h2>
+<p>Non serve saper suonare. Tendi un filo tra le dita e senti una nota: il resto lo scopri giocando. Senza telecamera bastano il mouse o le dita.</p>
+<p class="help"><a href="#it-trouble">Qualcosa non va? Ecco le soluzioni</a></p>
+<details id="it-start" open><summary><h2>Suona in un minuto</h2></summary>
+<div class="body">
+<ol><li>Premi <em data-ui="start.camera">Accendi la telecamera</em> e dai il permesso.</li><li>Si apre la pagina <em data-ui="menu.examples">Esempi</em>: pizzica un riquadro, per esempio <em data-ui="patch.night">Notte in città</em>.</li><li>Unisci pollice e indice (è il «pizzico») al centro di un filo.</li><li>Muovi la mano su e giù: la nota sale e scende. Apri le dita per lasciare.</li></ol><p>Prova pure di tutto. Se vuoi ricominciare c'è <em data-ui="bar.clear">Togli tutti</em>, e se ci ripensi <em data-ui="bar.undo">Rimetti i fili</em>.</p>
+</div>
+</details>
+<details id="it-gestures"><summary><h2>I gesti</h2></summary>
+<div class="body">
 <ul class="rows">
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#make"/></svg><div><b>Pizzicare un punto vuoto e tenere fermo</b><span>Nasce un filo e si sente una nota. Più in alto, più acuta.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#pull"/></svg><div><b>Pizzicare con due mani vicine e allontanarle</b><span>Il filo si tende tra le mani. Più è lungo, più è forte.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#move"/></svg><div><b>Pizzicare il centro e muovere</b><span>La nota scivola e vibra con la mano. Quando si lascia, si posa sulla nota giusta.</span></div></li>
-<li><div><b>Girare il polso mentre si tiene il filo</b><span>Un effetto «wah»: il suono si chiude. Tornando dritti si riapre. Aprendo medio, anulare e mignolo l'effetto si fa più marcato.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#shape"/></svg><div><b>Pizzicare un capo e girarlo</b><span>Cambia il timbro: da morbido a ruvido, in quattro forme d'onda.</span></div></li>
-<li><div><b>Pizzicare un capo e allungarlo o accorciarlo</b><span>Cambia il volume.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#remove"/></svg><div><b>Portare il filo tutto a sinistra, o accorciarlo quasi a zero</b><span>Il filo si toglie. Ce ne possono essere al massimo otto.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#make"/></svg><div><b>Pizzica un punto vuoto e tieni fermo</b><span>Nasce un filo e senti una nota. Più in alto, più acuta.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#pull"/></svg><div><b>Pizzica con due mani vicine e allontanale</b><span>Il filo si tende tra le mani. Più è lungo, più è forte.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#move"/></svg><div><b>Pizzica il centro e muovi</b><span>La nota scivola e vibra con la mano. Quando lasci, si posa da sola sulla nota giusta.</span></div></li>
+<li><div><b>Gira il polso mentre tieni il filo</b><span>Arriva un effetto «wah». Tornando dritto il suono si riapre. Con medio, anulare e mignolo aperti si sente di più.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#shape"/></svg><div><b>Pizzica un capo e giralo</b><span>Cambia il timbro, da morbido a ruvido.</span></div></li>
+<li><div><b>Pizzica un capo e allungalo o accorcialo</b><span>Cambia il volume.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#remove"/></svg><div><b>Porta un filo tutto a sinistra, o accorcialo quasi a zero</b><span>Il filo se ne va. Puoi averne fino a otto.</span></div></li>
 </ul>
-</section>
-<section id="it-modes"><h2>I tre modi</h2>
-<p>Si scelgono con i pulsanti in basso.</p><ul><li><em data-ui="bar.build">Costruisci</em>: si creano fili e si collegano moduli.</li><li><em data-ui="bar.play">Suona</em>: come un theremin. Si pizzica ovunque e la nota dura finché le dita restano unite. In alto e in basso cambia la nota, a destra e a sinistra il timbro. I fili già creati continuano a suonare.</li><li><em data-ui="bar.harp">Arpa</em>: compaiono raggi di luce, uno per nota. Passandoci in mezzo con gli indici si pizzicano, senza unire le dita. In alto il suono è più brillante.</li></ul>
-</section>
-<section id="it-modules"><h2>I moduli</h2>
-<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#module"/></svg><p>Sono i dischi sul lato sinistro. Si trascina un disco vicino a un filo e il suo suono cambia. Un disco vicino a un altro disco si aggiunge in catena.</p><p>Ogni disco ha un braccio: si pizzica la punta, poi si gira o si allunga. Per togliere un disco lo si riporta a sinistra.</p><table><tr><th>Disco</th><th>Cosa si sente</th><th>Girando</th><th>Allungando</th></tr><tr><td><em data-ui="module.lowpass">Passa basso</em></td><td>Suono più scuro</td><td>taglio</td><td>risonanza</td></tr><tr><td><em data-ui="module.highpass">Passa alto</em></td><td>Suono più sottile</td><td>taglio</td><td>risonanza</td></tr><tr><td><em data-ui="module.bandpass">Passa banda</em></td><td>Voce nasale, da radio</td><td>taglio</td><td>risonanza</td></tr><tr><td><em data-ui="module.envelope">Inviluppo</em></td><td>Note colpite a tempo</td><td>attacco</td><td>coda</td></tr><tr><td><em data-ui="module.wave">Onda</em></td><td>Il filtro va e viene a tempo</td><td>velocità</td><td>ampiezza</td></tr><tr><td><em data-ui="module.vibrato">Vibrato</em></td><td>La nota ondeggia</td><td>velocità</td><td>ampiezza</td></tr><tr><td><em data-ui="module.pulse">Impulso</em></td><td>I fili suonano uno alla volta</td><td>passo</td><td>durata</td></tr><tr><td><em data-ui="module.echo">Eco</em></td><td>Il suono si ripete</td><td>tempo</td><td>ripetizioni</td></tr><tr><td><em data-ui="module.drums">Batteria</em></td><td>Un ritmo. Suona anche lontano dai fili</td><td>ritmo</td><td>strumenti</td></tr></table>
-</section>
-<section id="it-buttons"><h2>Pulsanti e menu</h2>
-<p>Con la mano, un pulsante in basso si preme pizzicandolo e tenendo fermo mezzo secondo: una mano che passa non preme nulla. Nel menu basta pizzicare.</p><h3>In basso</h3><ul><li><em data-ui="bar.stop">Ferma</em> e <em data-ui="bar.go">Vai</em>: fermano e fanno ripartire il tempo.</li><li><em data-ui="bar.round">Giro</em> e i numeri da 1 a 4: ogni filo ha quattro note, una per accordo, e il giro le alterna. Scegliendo un numero il giro si ferma lì, e si possono cambiare le note di quell'accordo.</li><li><em data-ui="bar.rec">Ripeti gesti</em>: acceso, il movimento di un braccio, di un capo o del polso si ripete a tempo. Riprendendo lo stesso punto si ferma.</li><li><em data-ui="bar.clear">Togli tutti</em>: svuota. Subito dopo diventa <em data-ui="bar.undo">Rimetti i fili</em>.</li></ul><h3>Menu</h3><ul><li><em data-ui="menu.examples">Esempi</em>: brani pronti, <em data-ui="patch.surprise">Sorprendimi</em> per uno a caso, <em data-ui="patch.empty">Palco vuoto</em> per partire da zero.</li><li><em data-ui="menu.tuning">Scala e tempo</em>: <em data-ui="menu.scale">Scala</em>, <em data-ui="menu.root">Tonica</em>, <em data-ui="menu.tempo">Tempo</em>, <em data-ui="menu.bars">Il giro cambia ogni</em>, <em data-ui="menu.magnet">Aggancio mentre muovi</em> (quanto la mano è attirata dalle note) e <em data-ui="menu.octave">Ottava</em>.</li><li><em data-ui="menu.body">Viso e audio</em>: gli interruttori del viso e <em data-ui="body.mute">Silenzia</em>.</li></ul><p><em data-ui="leave">Esci</em> e lo schermo intero si premono solo con il mouse o toccando lo schermo.</p>
-</section>
-<section id="it-face"><h2>Viso e testa</h2>
-<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#head"/></svg><p>Solo con la telecamera. Si accendono e spengono dal menu, in <em data-ui="menu.body">Viso e audio</em>.</p><ul><li><em data-ui="body.mouth">Bocca</em> (già accesa): aprendola il filtro si apre, come una voce che dice «wah». Dopo un attimo a bocca chiusa il suono torna normale.</li><li><em data-ui="body.head">Testa</em> (già accesa): girandola aumenta l'eco; inclinandola verso una spalla tutte le note si piegano; alzando le sopracciglia si aggiunge un'ottava sopra. Se reagisce da sola, spegnere e riaccendere guardando lo schermo.</li><li><em data-ui="body.nod">Tempo coi cenni</em> (da accendere): annuendo quattro volte a ritmo, il tempo si adegua.</li></ul>
-</section>
-<section id="it-two"><h2>Suonare in due</h2>
-<p>Quando una seconda persona entra nell'inquadratura, dopo un momento si suona in due, con quattro mani.</p><ul><li>Chi sta a sinistra comanda con la bocca, chi sta a destra con la testa.</li><li>Un filo tra due persone: ognuno pizzica con una mano, le due mani vicine, poi ci si allontana.</li><li><em data-ui="body.solo">Solo io</em>, nel menu, segue una persona sola: chi lo preme con la mano.</li></ul><p>Su un telefono si suona sempre da soli.</p>
-</section>
-<section id="it-mouse"><h2>Mouse e telefono</h2>
-<ul><li>Senza telecamera: <em data-ui="start.mouse">Prova con il mouse</em>, o <em data-ui="start.fingers">Prova con le dita</em> su uno schermo da toccare.</li><li>Tenere premuto un punto vuoto, o premere e trascinare, fa nascere un filo. Il resto si fa trascinando.</li><li>La rotella del mouse fa la parte del polso.</li><li>Su uno schermo da toccare ogni dito vale per sé: si possono tenere più fili insieme.</li><li>Su iPhone, per lo schermo intero: toccare Condividi, poi «Aggiungi alla schermata Home», e aprire Filo da lì.</li></ul>
-</section>
-<section id="it-trouble"><h2>Se qualcosa non va</h2>
-<dl><dt>La telecamera non parte</dt><dd>Controllare di aver dato il permesso al browser e che nessun altro programma la stia usando. Poi ricaricare la pagina, o provare con Chrome.</dd><dt>Il primo avvio è lento</dt><dd>Il riconoscimento delle mani pesa circa 20 MB e si scarica solo la prima volta.</dd><dt>Le mani non si vedono</dt><dd>Servono luce sul viso e sulle mani, e le mani intere dentro l'inquadratura.</dd><dt>Non si sente niente</dt><dd>Controllare il volume del dispositivo, che in <em data-ui="menu.body">Viso e audio</em> non sia acceso <em data-ui="body.mute">Silenzia</em> e che ci sia almeno un filo, o il modo Suona o Arpa.</dd><dt>Il suono va a scatti</dt><dd>Chiudere le altre schede e i programmi pesanti.</dd></dl>
-</section>
-<section id="it-privacy"><h2>Privacy</h2>
-<p>Immagini, video e suoni restano sul tuo dispositivo: il riconoscimento avviene nel browser. Filo conta in modo anonimo cosa si usa, e le statistiche si possono spegnere. <a href="privacy.html">Cosa contiamo</a>.</p>
-</section>
+</div>
+</details>
+<details id="it-modes"><summary><h2>I tre modi</h2></summary>
+<div class="body">
+<p>Li scegli con i pulsanti in basso.</p><ul><li><em data-ui="bar.build">Costruisci</em>: crei i fili e colleghi i moduli.</li><li><em data-ui="bar.play">Suona</em>: come un theremin. Pizzica dove vuoi: la nota dura finché le dita restano unite. Su e giù cambia la nota, a destra e a sinistra il timbro. I fili già creati continuano a suonare.</li><li><em data-ui="bar.harp">Arpa</em>: compaiono raggi di luce, uno per nota. Passaci in mezzo con gli indici per pizzicarli, senza unire le dita. In alto il suono è più brillante.</li></ul>
+</div>
+</details>
+<details id="it-modules"><summary><h2>I moduli, per cambiare il suono</h2></summary>
+<div class="body">
+<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#module"/></svg><p>Sono i dischi sul lato sinistro. Trascina un disco vicino a un filo e senti che cosa cambia. Un disco vicino a un altro si aggiunge in catena.</p><p>Ogni disco ha un braccio: pizzica la punta, poi giralo o allungalo. Per togliere un disco riportalo a sinistra.</p><table><tr><th>Disco</th><th>Cosa senti</th><th>Girando</th><th>Allungando</th></tr><tr><td><em data-ui="module.lowpass">Passa basso</em></td><td>Suono più scuro</td><td>taglio</td><td>risonanza</td></tr><tr><td><em data-ui="module.highpass">Passa alto</em></td><td>Suono più sottile</td><td>taglio</td><td>risonanza</td></tr><tr><td><em data-ui="module.bandpass">Passa banda</em></td><td>Voce nasale, da radio</td><td>taglio</td><td>risonanza</td></tr><tr><td><em data-ui="module.envelope">Inviluppo</em></td><td>Note colpite a tempo</td><td>attacco</td><td>coda</td></tr><tr><td><em data-ui="module.wave">Onda</em></td><td>Il filtro va e viene a tempo</td><td>velocità</td><td>ampiezza</td></tr><tr><td><em data-ui="module.vibrato">Vibrato</em></td><td>La nota ondeggia</td><td>velocità</td><td>ampiezza</td></tr><tr><td><em data-ui="module.pulse">Impulso</em></td><td>I fili suonano uno alla volta</td><td>passo</td><td>durata</td></tr><tr><td><em data-ui="module.echo">Eco</em></td><td>Il suono si ripete</td><td>tempo</td><td>ripetizioni</td></tr><tr><td><em data-ui="module.drums">Batteria</em></td><td>Un ritmo, anche lontano dai fili</td><td>ritmo</td><td>strumenti</td></tr></table>
+</div>
+</details>
+<details id="it-buttons"><summary><h2>Pulsanti e menu</h2></summary>
+<div class="body">
+<p>Con la mano, un pulsante in basso si preme pizzicandolo e tenendo fermo mezzo secondo, così una mano che passa non preme nulla. Nel menu basta pizzicare.</p><h3>In basso</h3><ul><li><em data-ui="bar.stop">Ferma</em> e <em data-ui="bar.go">Vai</em>: fermano e fanno ripartire il tempo.</li><li><em data-ui="bar.round">Giro</em> e i numeri da 1 a 4: ogni filo ha quattro note, una per accordo, e il giro le alterna. Scegli un numero e il giro si ferma lì, così puoi cambiare le note di quell'accordo.</li><li><em data-ui="bar.rec">Ripeti gesti</em>: da acceso, il movimento di un braccio, di un capo o del polso si ripete a tempo. Riprendi lo stesso punto per fermarlo.</li><li><em data-ui="bar.clear">Togli tutti</em>: svuota il palco. Subito dopo diventa <em data-ui="bar.undo">Rimetti i fili</em>.</li></ul><h3>Menu</h3><ul><li><em data-ui="menu.examples">Esempi</em>: brani pronti, <em data-ui="patch.surprise">Sorprendimi</em> per uno a caso, <em data-ui="patch.empty">Palco vuoto</em> per partire da zero.</li><li><em data-ui="menu.tuning">Scala e tempo</em>: <em data-ui="menu.scale">Scala</em>, <em data-ui="menu.root">Tonica</em>, <em data-ui="menu.tempo">Tempo</em>, <em data-ui="menu.bars">Il giro cambia ogni</em>, <em data-ui="menu.magnet">Aggancio mentre muovi</em> (quanto la mano è attirata dalle note) e <em data-ui="menu.octave">Ottava</em>.</li><li><em data-ui="menu.body">Viso e audio</em>: gli interruttori del viso e <em data-ui="body.mute">Silenzia</em>.</li></ul><p><em data-ui="leave">Esci</em> e lo schermo intero si premono con il mouse o toccando lo schermo.</p>
+</div>
+</details>
+<details id="it-face"><summary><h2>Viso e testa</h2></summary>
+<div class="body">
+<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#head"/></svg><p>Con la telecamera accesa puoi suonare anche con il viso. Accendi e spegni tutto dal menu, in <em data-ui="menu.body">Viso e audio</em>.</p><ul><li><em data-ui="body.mouth">Bocca</em> (già accesa): aprila e il suono si apre, come quando dici «wah». Dopo un attimo a bocca chiusa torna normale.</li><li><em data-ui="body.head">Testa</em> (già accesa): girala per avere più eco, inclinala verso una spalla per piegare le note, alza le sopracciglia per aggiungere un'ottava sopra. Se fa da sola, spegni e riaccendi guardando lo schermo.</li><li><em data-ui="body.nod">Tempo coi cenni</em> (da accendere): annuisci quattro volte a ritmo e il tempo ti segue.</li></ul>
+</div>
+</details>
+<details id="it-two"><summary><h2>Suonare in due</h2></summary>
+<div class="body">
+<p>Se una seconda persona entra nell'inquadratura, dopo un momento suonate in due, con quattro mani.</p><ul><li>Chi sta a sinistra usa la bocca, chi sta a destra la testa.</li><li>Un filo tra voi due: pizzicate con una mano ciascuno, vicine, poi allontanatevi.</li><li><em data-ui="body.solo">Solo io</em>, nel menu, segue una persona sola: chi lo preme con la mano.</li></ul><p>Su un telefono si suona in una persona alla volta.</p>
+</div>
+</details>
+<details id="it-mouse"><summary><h2>Mouse e telefono</h2></summary>
+<div class="body">
+<ul><li>Senza telecamera: <em data-ui="start.mouse">Prova con il mouse</em>, o <em data-ui="start.fingers">Prova con le dita</em> su uno schermo da toccare.</li><li>Tieni premuto un punto vuoto, o premi e trascina, e nasce un filo. Il resto si fa trascinando.</li><li>La rotella del mouse fa la parte del polso.</li><li>Su uno schermo da toccare ogni dito vale per sé: puoi tenere più fili insieme.</li><li>Su iPhone, per lo schermo intero: tocca Condividi, poi «Aggiungi alla schermata Home», e apri Filo da lì.</li></ul>
+</div>
+</details>
+<details id="it-trouble"><summary><h2>Se qualcosa non va</h2></summary>
+<div class="body">
+<p>Di solito si risolve in un attimo.</p><details class="q"><summary>La telecamera non parte</summary><p>Controlla di aver dato il permesso al browser e che nessun altro programma la stia usando. Poi ricarica la pagina, o prova con Chrome.</p></details><details class="q"><summary>Il primo avvio è lento</summary><p>È normale: la prima volta si scaricano circa 20 MB per riconoscere le mani. Dalla volta dopo è più veloce.</p></details><details class="q"><summary>Le mani non si vedono</summary><p>Aiuta avere luce sul viso e sulle mani, e le mani intere dentro l'inquadratura.</p></details><details class="q"><summary>Non si sente niente</summary><p>Alza il volume del dispositivo, controlla che in <em data-ui="menu.body">Viso e audio</em> non sia acceso <em data-ui="body.mute">Silenzia</em> e che ci sia almeno un filo, oppure passa a Suona o Arpa.</p></details><details class="q"><summary>Il suono va a scatti</summary><p>Chiudi le altre schede e i programmi pesanti.</p></details>
+</div>
+</details>
+<details id="it-privacy"><summary><h2>Privacy</h2></summary>
+<div class="body">
+<p>Immagini, video e suoni restano sul tuo dispositivo: il riconoscimento avviene nel browser.</p><p>Filo conta solo cosa si usa, mai chi sei, e puoi spegnere le statistiche quando vuoi. <a href="privacy.html">Cosa contiamo</a>.</p>
+</div>
+</details>
 <p class="back"><a href="./">Torna a Filo Filo</a></p>
 </main>
 <main lang="en" hidden>
 <p class="back"><a href="./">Back to Filo Filo</a></p>
 <h1>How to play Filo Filo</h1>
-<p>A string stretched between your fingers is a note. The camera watches hands and face; without a camera, a mouse or your fingers will do.</p>
-<nav><a href="#en-start">Play in one minute</a><a href="#en-gestures">Gestures</a><a href="#en-modes">The three modes</a><a href="#en-modules">Modules</a><a href="#en-buttons">Buttons and menu</a><a href="#en-face">Face and head</a><a href="#en-two">Two players</a><a href="#en-mouse">Mouse and phone</a><a href="#en-trouble">If something is wrong</a><a href="#en-privacy">Privacy</a></nav>
-<section id="en-start"><h2>Play in one minute</h2>
-<ol><li>Press <em data-ui="start.camera">Turn on the camera</em> and allow it.</li><li>The <em data-ui="menu.examples">Examples</em> page opens: pinch a tile, for instance <em data-ui="patch.night">City night</em>.</li><li>Pinch, that is join thumb and forefinger, on the middle of a string.</li><li>Move your hand up and down: the note rises and falls. Open your fingers to let go.</li></ol>
-</section>
-<section id="en-gestures"><h2>Gestures</h2>
+<p>No need to know music. Stretch a string between your fingers and you hear a note: you find the rest by playing around. Without a camera, a mouse or your fingers will do.</p>
+<p class="help"><a href="#en-trouble">Something not working? Here are the fixes</a></p>
+<details id="en-start" open><summary><h2>Play in one minute</h2></summary>
+<div class="body">
+<ol><li>Press <em data-ui="start.camera">Turn on the camera</em> and allow it.</li><li>The <em data-ui="menu.examples">Examples</em> page opens: pinch a tile, for instance <em data-ui="patch.night">City night</em>.</li><li>Join thumb and forefinger (that is a “pinch”) on the middle of a string.</li><li>Move your hand up and down: the note rises and falls. Open your fingers to let go.</li></ol><p>Try anything you like. To start over there is <em data-ui="bar.clear">Clear all</em>, and if you change your mind, <em data-ui="bar.undo">Bring back</em>.</p>
+</div>
+</details>
+<details id="en-gestures"><summary><h2>Gestures</h2></summary>
+<div class="body">
 <ul class="rows">
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#make"/></svg><div><b>Pinch an empty spot and hold still</b><span>A string is born and a note sounds. The higher, the sharper.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#make"/></svg><div><b>Pinch an empty spot and hold still</b><span>A string is born and you hear a note. The higher, the sharper.</span></div></li>
 <li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#pull"/></svg><div><b>Pinch with both hands close together and pull them apart</b><span>The string stretches between your hands. The longer, the louder.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#move"/></svg><div><b>Pinch the middle and move</b><span>The note slides and wavers with your hand. Let go and it settles on the right note.</span></div></li>
-<li><div><b>Turn your wrist while holding the string</b><span>A “wah” effect: the sound closes. Straighten up and it opens again. Stretching the middle, ring and little fingers makes it stronger.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#shape"/></svg><div><b>Pinch one end and turn it</b><span>The tone changes, from soft to rough, across four waveforms.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#move"/></svg><div><b>Pinch the middle and move</b><span>The note slides and wavers with your hand. Let go and it settles on the right note by itself.</span></div></li>
+<li><div><b>Turn your wrist while holding the string</b><span>You get a “wah” effect. Straighten up and the sound opens again. With middle, ring and little fingers stretched it is stronger.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#shape"/></svg><div><b>Pinch one end and turn it</b><span>The tone changes, from soft to rough.</span></div></li>
 <li><div><b>Pinch one end and stretch or shorten it</b><span>The volume changes.</span></div></li>
-<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#remove"/></svg><div><b>Take the string all the way left, or shrink it to almost nothing</b><span>The string is removed. There can be eight at most.</span></div></li>
+<li><svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#remove"/></svg><div><b>Take a string all the way left, or shrink it to almost nothing</b><span>The string goes away. You can have up to eight.</span></div></li>
 </ul>
-</section>
-<section id="en-modes"><h2>The three modes</h2>
-<p>Pick them with the buttons at the bottom.</p><ul><li><em data-ui="bar.build">Build</em>: make strings and connect modules.</li><li><em data-ui="bar.play">Play</em>: like a theremin. Pinch anywhere and the note lasts as long as your fingers stay together. Up and down changes the note, left and right the tone. Strings you already made keep playing.</li><li><em data-ui="bar.harp">Harp</em>: beams of light appear, one per note. Run your forefingers through them to pluck, no pinch needed. Higher up sounds brighter.</li></ul>
-</section>
-<section id="en-modules"><h2>Modules</h2>
-<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#module"/></svg><p>They are the discs on the left side. Drag a disc close to a string and its sound changes. A disc close to another disc joins the chain.</p><p>Each disc has an arm: pinch its tip, then turn or stretch it. To remove a disc, take it back to the left.</p><table><tr><th>Disc</th><th>What you hear</th><th>Turn</th><th>Stretch</th></tr><tr><td><em data-ui="module.lowpass">Low pass</em></td><td>A darker sound</td><td>cutoff</td><td>resonance</td></tr><tr><td><em data-ui="module.highpass">High pass</em></td><td>A thinner sound</td><td>cutoff</td><td>resonance</td></tr><tr><td><em data-ui="module.bandpass">Band pass</em></td><td>A nasal, radio-like voice</td><td>cutoff</td><td>resonance</td></tr><tr><td><em data-ui="module.envelope">Envelope</em></td><td>Notes struck in rhythm</td><td>attack</td><td>tail</td></tr><tr><td><em data-ui="module.wave">Wave</em></td><td>The filter comes and goes in time</td><td>speed</td><td>depth</td></tr><tr><td><em data-ui="module.vibrato">Vibrato</em></td><td>The note wavers</td><td>speed</td><td>depth</td></tr><tr><td><em data-ui="module.pulse">Pulse</em></td><td>Strings play one at a time</td><td>step</td><td>length</td></tr><tr><td><em data-ui="module.echo">Echo</em></td><td>The sound repeats</td><td>time</td><td>repeats</td></tr><tr><td><em data-ui="module.drums">Drums</em></td><td>A rhythm. It plays even far from the strings</td><td>rhythm</td><td>instruments</td></tr></table>
-</section>
-<section id="en-buttons"><h2>Buttons and menu</h2>
-<p>By hand, a bottom button is pressed by pinching it and holding still for half a second: a passing hand presses nothing. In the menu a pinch is enough.</p><h3>At the bottom</h3><ul><li><em data-ui="bar.stop">Stop</em> and <em data-ui="bar.go">Go</em>: stop and restart the clock.</li><li><em data-ui="bar.round">Loop</em> and the numbers 1 to 4: each string has four notes, one per chord, and the loop goes round them. Pick a number and the loop stops there, so you can change the notes of that chord.</li><li><em data-ui="bar.rec">Repeat moves</em>: when on, a move of an arm, an end or your wrist repeats in time. Grab the same spot again to stop it.</li><li><em data-ui="bar.clear">Clear all</em>: empties the stage. Right after, it becomes <em data-ui="bar.undo">Bring back</em>.</li></ul><h3>Menu</h3><ul><li><em data-ui="menu.examples">Examples</em>: ready-made pieces, <em data-ui="patch.surprise">Surprise me</em> for a random one, <em data-ui="patch.empty">Empty stage</em> to start from scratch.</li><li><em data-ui="menu.tuning">Scale and tempo</em>: <em data-ui="menu.scale">Scale</em>, <em data-ui="menu.root">Key</em>, <em data-ui="menu.tempo">Tempo</em>, <em data-ui="menu.bars">Chord changes every</em>, <em data-ui="menu.magnet">Snap while moving</em> (how much your hand is drawn to the notes) and <em data-ui="menu.octave">Octave</em>.</li><li><em data-ui="menu.body">Face and audio</em>: the face switches and <em data-ui="body.mute">Mute</em>.</li></ul><p><em data-ui="leave">Exit</em> and full screen only answer to the mouse or a touch on the screen.</p>
-</section>
-<section id="en-face"><h2>Face and head</h2>
-<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#head"/></svg><p>Camera only. Turn them on and off in the menu, under <em data-ui="menu.body">Face and audio</em>.</p><ul><li><em data-ui="body.mouth">Mouth</em> (already on): open it and the filter opens, like a voice saying “wah”. After a moment with your mouth closed, the sound goes back to normal.</li><li><em data-ui="body.head">Head</em> (already on): turn it for more echo; tilt it towards a shoulder and all notes bend; raise your eyebrows to add an octave above. If it reacts on its own, turn it off and on again while looking at the screen.</li><li><em data-ui="body.nod">Nod the tempo</em> (off at first): nod four times in rhythm and the tempo follows.</li></ul>
-</section>
-<section id="en-two"><h2>Two players</h2>
-<p>When a second person steps into the picture, after a moment you play together, with four hands.</p><ul><li>The one on the left uses the mouth, the one on the right the head.</li><li>A string between two people: each pinches with one hand, the two hands close together, then you move apart.</li><li><em data-ui="body.solo">Just me</em>, in the menu, follows one person only: whoever presses it by hand.</li></ul><p>On a phone there is always one player.</p>
-</section>
-<section id="en-mouse"><h2>Mouse and phone</h2>
-<ul><li>Without a camera: <em data-ui="start.mouse">Try with the mouse</em>, or <em data-ui="start.fingers">Try with your fingers</em> on a touch screen.</li><li>Hold an empty spot, or press and drag, to make a string. Everything else is done by dragging.</li><li>The mouse wheel stands in for the wrist.</li><li>On a touch screen every finger counts on its own: you can hold several strings at once.</li><li>On iPhone, for full screen: tap Share, then “Add to Home Screen”, and open Filo from there.</li></ul>
-</section>
-<section id="en-trouble"><h2>If something is wrong</h2>
-<dl><dt>The camera does not start</dt><dd>Check that the browser has permission and that no other program is using the camera. Then reload the page, or try Chrome.</dd><dt>The first start is slow</dt><dd>Hand recognition is about 20 MB and is downloaded only the first time.</dd><dt>Your hands are not seen</dt><dd>Light on your face and hands helps, and hands should be fully inside the picture.</dd><dt>No sound</dt><dd>Check the volume of the device, that under <em data-ui="menu.body">Face and audio</em> the <em data-ui="body.mute">Mute</em> button is not on, and that there is at least one string, or the Play or Harp mode.</dd><dt>The sound stutters</dt><dd>Close other tabs and heavy programs.</dd></dl>
-</section>
-<section id="en-privacy"><h2>Privacy</h2>
-<p>Pictures, video and sound stay on your device: recognition happens in the browser. Filo counts anonymously what gets used, and you can turn the statistics off. <a href="privacy.html">What we count</a>.</p>
-</section>
+</div>
+</details>
+<details id="en-modes"><summary><h2>The three modes</h2></summary>
+<div class="body">
+<p>Pick them with the buttons at the bottom.</p><ul><li><em data-ui="bar.build">Build</em>: make strings and connect modules.</li><li><em data-ui="bar.play">Play</em>: like a theremin. Pinch anywhere: the note lasts as long as your fingers stay together. Up and down changes the note, left and right the tone. Strings you already made keep playing.</li><li><em data-ui="bar.harp">Harp</em>: beams of light appear, one per note. Run your forefingers through them to pluck, no pinch needed. Higher up sounds brighter.</li></ul>
+</div>
+</details>
+<details id="en-modules"><summary><h2>Modules, to change the sound</h2></summary>
+<div class="body">
+<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#module"/></svg><p>They are the discs on the left side. Drag a disc close to a string and hear what changes. A disc close to another one joins the chain.</p><p>Each disc has an arm: pinch its tip, then turn or stretch it. To remove a disc, take it back to the left.</p><table><tr><th>Disc</th><th>What you hear</th><th>Turn</th><th>Stretch</th></tr><tr><td><em data-ui="module.lowpass">Low pass</em></td><td>A darker sound</td><td>cutoff</td><td>resonance</td></tr><tr><td><em data-ui="module.highpass">High pass</em></td><td>A thinner sound</td><td>cutoff</td><td>resonance</td></tr><tr><td><em data-ui="module.bandpass">Band pass</em></td><td>A nasal, radio-like voice</td><td>cutoff</td><td>resonance</td></tr><tr><td><em data-ui="module.envelope">Envelope</em></td><td>Notes struck in rhythm</td><td>attack</td><td>tail</td></tr><tr><td><em data-ui="module.wave">Wave</em></td><td>The filter comes and goes in time</td><td>speed</td><td>depth</td></tr><tr><td><em data-ui="module.vibrato">Vibrato</em></td><td>The note wavers</td><td>speed</td><td>depth</td></tr><tr><td><em data-ui="module.pulse">Pulse</em></td><td>Strings play one at a time</td><td>step</td><td>length</td></tr><tr><td><em data-ui="module.echo">Echo</em></td><td>The sound repeats</td><td>time</td><td>repeats</td></tr><tr><td><em data-ui="module.drums">Drums</em></td><td>A rhythm, even far from the strings</td><td>rhythm</td><td>instruments</td></tr></table>
+</div>
+</details>
+<details id="en-buttons"><summary><h2>Buttons and menu</h2></summary>
+<div class="body">
+<p>By hand, a bottom button is pressed by pinching it and holding still for half a second, so a passing hand presses nothing. In the menu a pinch is enough.</p><h3>At the bottom</h3><ul><li><em data-ui="bar.stop">Stop</em> and <em data-ui="bar.go">Go</em>: stop and restart the clock.</li><li><em data-ui="bar.round">Loop</em> and the numbers 1 to 4: each string has four notes, one per chord, and the loop goes round them. Pick a number and the loop stops there, so you can change the notes of that chord.</li><li><em data-ui="bar.rec">Repeat moves</em>: when on, a move of an arm, an end or your wrist repeats in time. Grab the same spot again to stop it.</li><li><em data-ui="bar.clear">Clear all</em>: empties the stage. Right after, it becomes <em data-ui="bar.undo">Bring back</em>.</li></ul><h3>Menu</h3><ul><li><em data-ui="menu.examples">Examples</em>: ready-made pieces, <em data-ui="patch.surprise">Surprise me</em> for a random one, <em data-ui="patch.empty">Empty stage</em> to start from scratch.</li><li><em data-ui="menu.tuning">Scale and tempo</em>: <em data-ui="menu.scale">Scale</em>, <em data-ui="menu.root">Key</em>, <em data-ui="menu.tempo">Tempo</em>, <em data-ui="menu.bars">Chord changes every</em>, <em data-ui="menu.magnet">Snap while moving</em> (how much your hand is drawn to the notes) and <em data-ui="menu.octave">Octave</em>.</li><li><em data-ui="menu.body">Face and audio</em>: the face switches and <em data-ui="body.mute">Mute</em>.</li></ul><p><em data-ui="leave">Exit</em> and full screen answer to the mouse or a touch on the screen.</p>
+</div>
+</details>
+<details id="en-face"><summary><h2>Face and head</h2></summary>
+<div class="body">
+<svg class="art" viewBox="0 0 160 80" aria-hidden="true"><use href="#head"/></svg><p>With the camera on you can play with your face too. Turn things on and off in the menu, under <em data-ui="menu.body">Face and audio</em>.</p><ul><li><em data-ui="body.mouth">Mouth</em> (already on): open it and the sound opens, as when you say “wah”. After a moment with your mouth closed it goes back to normal.</li><li><em data-ui="body.head">Head</em> (already on): turn it for more echo, tilt it towards a shoulder to bend the notes, raise your eyebrows to add an octave above. If it acts on its own, turn it off and on again while looking at the screen.</li><li><em data-ui="body.nod">Nod the tempo</em> (off at first): nod four times in rhythm and the tempo follows you.</li></ul>
+</div>
+</details>
+<details id="en-two"><summary><h2>Two players</h2></summary>
+<div class="body">
+<p>If a second person steps into the picture, after a moment you play together, with four hands.</p><ul><li>The one on the left uses the mouth, the one on the right the head.</li><li>A string between you two: each pinches with one hand, close together, then move apart.</li><li><em data-ui="body.solo">Just me</em>, in the menu, follows one person only: whoever presses it by hand.</li></ul><p>On a phone, one person plays at a time.</p>
+</div>
+</details>
+<details id="en-mouse"><summary><h2>Mouse and phone</h2></summary>
+<div class="body">
+<ul><li>Without a camera: <em data-ui="start.mouse">Try with the mouse</em>, or <em data-ui="start.fingers">Try with your fingers</em> on a touch screen.</li><li>Hold an empty spot, or press and drag, and a string is born. Everything else is done by dragging.</li><li>The mouse wheel stands in for the wrist.</li><li>On a touch screen every finger counts on its own: you can hold several strings at once.</li><li>On iPhone, for full screen: tap Share, then “Add to Home Screen”, and open Filo from there.</li></ul>
+</div>
+</details>
+<details id="en-trouble"><summary><h2>If something is wrong</h2></summary>
+<div class="body">
+<p>It is usually solved in a moment.</p><details class="q"><summary>The camera does not start</summary><p>Check that the browser has permission and that no other program is using the camera. Then reload the page, or try Chrome.</p></details><details class="q"><summary>The first start is slow</summary><p>That is normal: the first time, about 20 MB are downloaded to recognise your hands. It is quicker after that.</p></details><details class="q"><summary>Your hands are not seen</summary><p>Light on your face and hands helps, with your hands fully inside the picture.</p></details><details class="q"><summary>No sound</summary><p>Turn up the volume of the device, check that under <em data-ui="menu.body">Face and audio</em> the <em data-ui="body.mute">Mute</em> button is not on and that there is at least one string, or switch to Play or Harp.</p></details><details class="q"><summary>The sound stutters</summary><p>Close other tabs and heavy programs.</p></details>
+</div>
+</details>
+<details id="en-privacy"><summary><h2>Privacy</h2></summary>
+<div class="body">
+<p>Pictures, video and sound stay on your device: recognition happens in the browser.</p><p>Filo only counts what gets used, never who you are, and you can turn the statistics off whenever you like. <a href="privacy.html">What we count</a>.</p>
+</div>
+</details>
 <p class="back"><a href="./">Back to Filo Filo</a></p>
 </main>
 <script type="module">
@@ -114,6 +168,13 @@ import { lang } from './js/i18n.js';
 document.documentElement.lang = lang();
 for (const m of document.querySelectorAll('main')) m.hidden = m.lang !== lang();
 document.title = document.querySelector(`main[lang=${lang()}] h1`).textContent;
-if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+// A link to a section opens it.
+function reveal() {
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target) { target.open = true; target.scrollIntoView(); }
+}
+addEventListener('hashchange', reveal);
+for (const a of document.querySelectorAll('.help a')) a.addEventListener('click', () => setTimeout(reveal));
+reveal();
 </script>
 </body></html>
