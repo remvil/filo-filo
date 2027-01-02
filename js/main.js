@@ -9,6 +9,7 @@ import { setupUsage } from './usage.js';
 import { setupTutorial } from './tutorial.js';
 import { setupShare } from './share-ui.js';
 import { setupRecord } from './record.js';
+import { setupLooper } from './looper.js';
 import { createSaves } from './save.js';
 import { setupSave } from './save-ui.js';
 import { MouthGate, NodTempo } from './body.js';
@@ -54,7 +55,7 @@ async function stayAwake(on) {
   } catch { /* not available, or the page is hidden */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') store();
+  if (document.visibilityState !== 'visible') { store(); loop.pause(); }
   else if (playing) stayAwake(true);
 });
 addEventListener('pagehide', () => store());
@@ -128,6 +129,10 @@ const share = setupShare(scene, {
 const saved = setupSave(saves, { waiting: () => share.waiting, onBack() { store(); if (saves.swap(scene)) showScene(); saved.paint(); } });
 const openedAt = performance.now();
 const clip = setupRecord({ video, layers: [canvas, $('over')], sound: () => audio, beforeOpen: () => menu.close() });
+const loop = setupLooper({ audio: () => audio, bpm: () => scene.bpm,
+  onPlaying() { news = 'loop.playing'; newsUntil = performance.now() + 5000; },
+  onChange: () => fit(),                          // the bar may have grown a row
+});
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
 let waited = false;
 
@@ -169,6 +174,7 @@ $('goCam').onclick = async () => {
 
 function leave() {
   clip.stop();
+  loop.pause();
   tracker.stop(); cameraOn = false; setMouth(false); setHead(false); setNods(false); audio?.speak(null);
   store(); live = false; newsUntil = 0;
   scene.clear(); audio?.sync(scene); menu.close();
@@ -282,6 +288,7 @@ function hint() {
   if (document.body.dataset.panel) return '';
   if (performance.now() < newsUntil) return t(news);
   const hands = tracker.tracks;
+  if (loop.looper.state === 'recording') return t('hint.phrase');
   if (scene.mode === 'play') {
     if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : t(cameraOn ? 'hint.wahCamera' : 'hint.wahMouse');
     if (cameraOn && !hands.length) return t('hint.showHands');
@@ -320,6 +327,7 @@ function relabel() {
   menu.relabel();
   share.relabel();
   clip.relabel();
+  loop.relabel();
   saved.relabel();
   stats.repaint?.();
 }
@@ -384,6 +392,12 @@ function frame() {
     if (now - savedAt > 1000) { savedAt = now; store(); }
     const hands = tracker.tracks;
     const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), now);
+    loop.frame();
+    // The phrase is sound: its tempo cannot follow, so the stage keeps to it.
+    if (loop.looper.bpm && scene.bpm !== loop.looper.bpm) {
+      scene.bpm = loop.looper.bpm; audio.restart(); menu.paint();
+      news = 'loop.tempo'; newsUntil = now + 4000;
+    }
     scene.beat = audio.beat(scene);
     scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], now);
     for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
@@ -391,7 +405,7 @@ function frame() {
     for (const p of scene.plucked.splice(0)) audio.pluck(p);
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
-    const bpm = nods && !clip.open && tracker.pose && nods.next(tracker.pose.nod, now);
+    const bpm = nods && !clip.open && !loop.looper.bpm && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);
     paintTransport();

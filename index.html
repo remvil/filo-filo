@@ -68,6 +68,8 @@ h2{font-size:17px;margin-block:12px 7px}h2:first-child{margin-top:0}
 .waiting{background:linear-gradient(90deg,var(--cream) var(--hold,0%),#8a4d39 var(--hold,0%))!important;color:var(--red)!important}
 .group{display:flex;pointer-events:auto}.group button{border-radius:0}.group button:first-child{border-radius:22px 0 0 22px}.group button:last-child{border-radius:0 22px 22px 0}
 #rec[aria-pressed=true]{background:var(--red)}
+#loop[data-state=recording],#loop[data-state=closing]{background:var(--red);color:#2a1410;font-weight:700}
+#loop[data-state=playing]{background:#63c7b8;color:#2a1410;font-weight:700}
 #status{align-self:center;text-shadow:0 0 6px var(--ground),0 0 2px var(--ground);font-size:16px}
 .panel-open #status{display:none}
 #switches{grid-template-columns:repeat(3,1fr)}#needCamera{margin-block:0 14px}
@@ -157,6 +159,7 @@ try { if ((localStorage.getItem('filo-lang') || (/^it\b/i.test(navigator.languag
   <span class="group"><button data-i18n="bar.build" id="build" aria-pressed="true">Costruisci</button><button data-i18n="bar.play" id="play" aria-pressed="false">Suona</button><button data-i18n="bar.harp" id="harp" aria-pressed="false">Arpa</button></span>
   <button data-i18n="bar.rec" id="rec" aria-pressed="false">Ripeti gesti</button>
   <button data-i18n="bar.clear" id="clear">Togli tutti</button>
+  <span class="group" id="looper" hidden><button id="loop">Registra frase</button><button id="loopClear" aria-label="Cancella la frase" data-i18n-aria="loop.clear" hidden>✕</button></span>
 </div>
 <div id="menu" hidden>
   <div class="tabs"><button data-i18n="menu.examples" id="tab-examples">Esempi</button><button data-i18n="menu.tuning" id="tab-tuning">Scala e tempo</button><button data-i18n="menu.body" id="tab-body">Viso e audio</button></div>

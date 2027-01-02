@@ -31,8 +31,19 @@ export class Audio {
       f1: new BiquadFilterNode(ctx, { type: 'peaking', frequency: 400, Q: 4, gain: 11 }),
       f2: new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1200, Q: 6, gain: 12 }),
     };
-    this.master.connect(box.dry).connect(limiter);
-    this.master.connect(box.f1).connect(box.f2).connect(box.low).connect(box.low2).connect(box.wet).connect(limiter);
+    // What the player plays, as the looper records it: without the drums and without the loop itself.
+    const live = new GainNode(ctx);
+    this.master.connect(box.dry).connect(live);
+    this.master.connect(box.f1).connect(box.f2).connect(box.low).connect(box.low2).connect(box.wet).connect(live);
+    live.connect(limiter);
+    this.loopOut = new GainNode(ctx);
+    this.loopOut.connect(limiter);
+    this.loop = null;             // the source playing the phrase
+    this.anchor = null;           // a bar line of the phrase, which the clock keeps to
+    this.cuts = new Map();
+    this.cutId = 0;
+    this.canLoop = false;
+    this.listen(live);
     limiter.connect(ctx.destination);
     this.out = limiter;
     // Drums skip the talk box and the echo: the beat stays put whatever the face does.
@@ -69,6 +80,49 @@ export class Audio {
     this.timer = setInterval(() => this.schedule(), 25);
   }
 
+  // ---- the looper
+
+  async listen(from) {
+    const { ctx } = this;
+    try {
+      await ctx.audioWorklet.addModule(new URL('./loop-tap.js', import.meta.url));
+      this.recorder = new AudioWorkletNode(ctx, 'loop-tap', { channelCount: 1, channelCountMode: 'explicit' });
+    } catch (e) { console.warn('no looper here', e); return; }
+    this.recorder.port.onmessage = ({ data }) => { this.cuts.get(data.id)?.(data.samples); this.cuts.delete(data.id); };
+    // A silent way to the output, so that the browser keeps the recorder running.
+    from.connect(this.recorder).connect(new GainNode(ctx, { gain: 0 })).connect(ctx.destination);
+    this.canLoop = true;
+  }
+
+  // The phrase from "start", "seconds" long, as soon as all of it has been played.
+  cut(start, seconds) {
+    const { sampleRate } = this.ctx, id = ++this.cutId;
+    this.recorder.port.postMessage({ id, from: Math.round(start * sampleRate), length: Math.round(seconds * sampleRate) });
+    return new Promise(done => this.cuts.set(id, samples => {
+      const fade = Math.round(0.004 * sampleRate);                 // no click where the ends meet
+      for (let i = 0; i < fade; i++) { samples[i] *= i / fade; samples[samples.length - 1 - i] *= i / fade; }
+      const phrase = new AudioBuffer({ length: samples.length, sampleRate });
+      phrase.copyToChannel(samples, 0);
+      done(phrase);
+    }));
+  }
+
+  // Repeat the phrase, in step with "start": pressed late, it comes in at the right point.
+  playLoop(phrase, start) {
+    this.stopLoop();
+    const when = this.ctx.currentTime + 0.02, long = phrase.duration;
+    this.loop = new AudioBufferSourceNode(this.ctx, { buffer: phrase, loop: true });
+    this.loop.connect(this.loopOut);
+    this.loop.start(when, (((when - start) % long) + long) % long);
+  }
+  stopLoop() { this.loop?.stop(); this.loop = null; }
+
+  // The last bar line of the clock, or null when it is not running.
+  barLine(bpm) {
+    const c = this.clock;
+    return c.on ? c.next - (c.tick % (TICKS * 4)) * 60 / bpm / TICKS : this.anchor;
+  }
+
   waveValue() {
     this.meter.getFloatTimeDomainData(this.meterData);
     return this.meterData[31];
@@ -86,6 +140,7 @@ export class Audio {
     this.muted = m;
     this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02);
     this.drums.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.02);
+    this.loopOut.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.02);
   }
 
   // Send a value only when it changed, so automation lists stay short.
@@ -365,8 +420,16 @@ export class Audio {
   schedule() {
     const { clock: c, ctx, scene } = this, now = ctx.currentTime;
     if (!scene?.running || ctx.state !== 'running' || !(scene.strings.length || scene.leads.length || this.kit)) { this.restart(); return; }
-    if (!c.on) Object.assign(c, { on: true, tick: 0, index: 0, next: now + 0.05, cells: [] });
     const length = 60 / scene.bpm / TICKS;
+    if (this.anchor !== null && c.next < now - 0.2) c.on = false;   // fell behind: find the phrase again
+    if (!c.on) {
+      Object.assign(c, { on: true, tick: 0, index: 0, next: now + 0.05, cells: [] });
+      if (this.anchor !== null) {                           // start in step with the phrase
+        const n = Math.ceil((c.next - this.anchor) / length), whole = TICKS * 4 * scene.bars * 4;
+        c.next = this.anchor + n * length;
+        c.tick = ((n % whole) + whole) % whole;
+      }
+    }
     if (c.next < now - 0.2) c.next = now + 0.02;          // the tab was asleep
     for (; c.next < now + AHEAD; c.tick++, c.next += length) {
       const span = TICKS * 4 * scene.bars;
