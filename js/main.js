@@ -11,6 +11,7 @@ import { setupShare } from './share-ui.js';
 import { setupRecord } from './record.js';
 import { createSaves } from './save.js';
 import { setupSave } from './save-ui.js';
+import { setupMidi } from './midi-ui.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
 
@@ -126,6 +127,7 @@ const share = setupShare(scene, {
   onPaste() { history.replaceState({ playing: ++depth }, ''); },   // the link added a step of its own
 });
 const saved = setupSave(saves, { waiting: () => share.waiting, onBack() { store(); if (saves.swap(scene)) showScene(); saved.paint(); } });
+const midi = setupMidi(scene);
 const openedAt = performance.now();
 const clip = setupRecord({ video, layers: [canvas, $('over')], sound: () => audio, beforeOpen: () => menu.close() });
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
@@ -171,7 +173,7 @@ function leave() {
   clip.stop();
   tracker.stop(); cameraOn = false; setMouth(false); setHead(false); setNods(false); audio?.speak(null);
   store(); live = false; newsUntil = 0;
-  scene.clear(); audio?.sync(scene); menu.close();
+  scene.clear(); audio?.sync(scene); midi.silence(); menu.close();
   video.hidden = $('tint').hidden = true;
   show(false);
   fingers.clear();
@@ -321,6 +323,7 @@ function relabel() {
   share.relabel();
   clip.relabel();
   saved.relabel();
+  midi.relabel();
   stats.repaint?.();
 }
 for (const b of $('langs').children) b.onclick = () => { setLang(b.lang, { save: true }); relabel(); };
@@ -388,9 +391,11 @@ function frame() {
     scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], now);
     for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
     audio.sync(scene, headOn ? tracker.head : undefined);
-    for (const p of scene.plucked.splice(0)) audio.pluck(p);
+    const plucked = scene.plucked.splice(0);
+    for (const p of plucked) audio.pluck(p);
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
+    midi.frame(now, { audio, plucked, mouth: mouthOn ? tracker.mouth : null, head: headOn ? tracker.head : null });
     const bpm = nods && !clip.open && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);
