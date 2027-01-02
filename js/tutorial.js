@@ -17,7 +17,7 @@ export class Tutorial {
 
   update(scene) {
     const held = [...scene.holds.values()].find(h => h.part === 'mid' && !('slot' in h.item))?.item;
-    this.holding = !!held;
+    this.holding = !!held || !!scene.draft;   // pulling a new string out is not letting go
     if (!held) this.from = null;
     else if (this.from?.item !== held) this.from = { item: held, x: held.x, y: held.y };
     if (this.step === 0 && (held || scene.made.strings > this.made)) this.step = 1;

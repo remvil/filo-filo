@@ -11,6 +11,8 @@ const LIMIT = 6000;                    // longer than any real scene: not worth 
 
 const round = v => Math.round(v * 1000) / 1000;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// A window that changed size can leave something just outside: kept inside what isScene accepts.
+const within = (v, lo, hi) => round(clamp(v, lo, hi));
 
 // { v, k: [scale, root, magnet, octave, bpm, bars, mode, chord, round on],
 //   s: strings [4 notes, x, half length, angle, wave, wah, resonance, first module or -1],
@@ -22,14 +24,14 @@ export function snapshot(scene) {
   const strings = scene.strings.map(s => {
     const route = scene.routeOf(s);
     for (const [a, b] of route.wires) wires.set(`${a.id} ${b.id}`, [index(a), index(b)]);
-    return [s.notes.slice(), round((s.x - scene.tray) / (scene.w - scene.tray)), round(s.half / scene.unit),
+    return [s.notes.slice(), within((s.x - scene.tray) / (scene.w - scene.tray), -0.5, 1.5), within(s.half / scene.unit, 0, 1),
       round(s.baseAngle), round(s.morph), round(s.twist), round(s.spread), route.first ? index(route.first) : -1];
   });
   return {
     v: SCENE_VERSION,
     k: [scene.scale.id, scene.root, scene.magnet.id, scene.octave, scene.bpm, scene.bars, scene.mode, scene.cell, scene.advance ? 1 : 0],
     s: strings,
-    m: out.map(m => [m.id, round((m.x - scene.tray) / (scene.w - scene.tray)), round((m.y - scene.middle) / (scene.bottom - scene.top)), round(m.a), round(m.b)]),
+    m: out.map(m => [m.id, within((m.x - scene.tray) / (scene.w - scene.tray), -0.5, 1.5), within((m.y - scene.middle) / (scene.bottom - scene.top), -2, 2), round(m.a), round(m.b)]),
     w: [...wires.values()],
   };
 }

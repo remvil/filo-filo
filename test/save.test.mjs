@@ -99,3 +99,32 @@ test('starting empty sets the scene aside', () => {
   assert.equal(saves.has, false);
   assert.ok(saves.kept);
 });
+
+test('with a full storage the player\'s scene is never thrown away', () => {
+  const storage = memory(), saves = createSaves(() => storage), mine = loaded(0), theirs = loaded(1);
+  saves.save(theirs);
+  saves.keep();                                   // something already aside
+  saves.save(mine);
+  const set = storage.setItem;
+  storage.setItem = (k, v) => { if (k === 'filo-scene-kept') throw new Error('full'); set(k, v); };
+  assert.equal(saves.keep(), false);
+  saves.setAside();
+  assert.ok(saves.has);
+  assert.equal(saves.swap(mine), false);
+  const s = stage();
+  saves.resume(s);
+  assert.deepEqual(notes(s), notes(mine));
+});
+
+test('a link scene stays a link scene when the window changes size', () => {
+  const { saves } = setup(), s = stage();
+  restore(s, snapshot(loaded(1)));
+  saves.received(s);
+  assert.ok(saves.untouched(s));
+  s.resize(700, 760);
+  saves.received(s);
+  saves.save(s);
+  assert.equal(saves.keep(), false);
+  s.strings[0].notes = [60, 60, 60, 60];
+  assert.equal(saves.untouched(s), false);
+});

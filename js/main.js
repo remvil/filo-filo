@@ -26,6 +26,7 @@ const fingers = new Map();                       // on a touch screen every fing
 const byTouch = matchMedia('(pointer:coarse)').matches;
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
 let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, nodded = false, wahSeen = false, phase = 0, last = 0;
+let depth = 1;
 let live = false, savedAt = 0, news = '', newsUntil = 0;   // live: the stage holds the player's scene, worth saving
 
 function fit() {
@@ -34,7 +35,12 @@ function fit() {
   scene.resize(innerWidth, innerHeight);
   painter.k = top.k = scene.small ? .78 : 1;
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => {
+  const fromLink = playing && saves.untouched(scene);
+  fit();
+  if (fromLink) saves.received(scene);
+});
+fit();
 
 function ensureAudio() {
   audio ||= new Audio();
@@ -74,7 +80,8 @@ for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEven
 });
 
 // The phone's back gesture leaves the stage, not the page.
-addEventListener('popstate', () => { if (playing) leave(); });
+// A link pasted while playing also fires it: that is not going back.
+addEventListener('popstate', () => { if (playing && !location.hash.startsWith('#scene=')) leave(); });
 if (byTouch) $('goMouse').dataset.i18n = 'start.fingers';
 
 function show(on) {
@@ -83,7 +90,10 @@ function show(on) {
   $('homeTip').hidden = true;
   stayAwake(on);
   if (on && share.waiting) share.forget();
-  if (on && !history.state?.playing) history.pushState({ playing: true }, '');
+  if (on) {
+    if (!history.state?.playing) history.pushState({ playing: 1 }, '');
+    depth = Number(history.state.playing);      // how many steps back the start screen is
+  }
   setAlone(false);
   for (const id of ['solo', 'mouth', 'head', 'nod']) $(id).disabled = !cameraOn;
   $('needCamera').hidden = cameraOn;
@@ -114,6 +124,7 @@ const share = setupShare(scene, {
   },
   onLoad() { saves.received(scene); showScene(); saved.paint(); },
   onWaiting: () => saved.paint(),
+  onPaste() { history.replaceState({ playing: ++depth }, ''); },   // the link added a step of its own
 });
 const saved = setupSave(saves, { waiting: () => share.waiting, onBack() { store(); if (saves.swap(scene)) showScene(); saved.paint(); } });
 const room = setupRoom(scene, {
@@ -171,7 +182,7 @@ function leave() {
   show(false);
   fingers.clear();
   leaveFull();
-  if (history.state?.playing) history.back();
+  if (history.state?.playing) history.go(-Number(history.state.playing));
 }
 $('stop').onclick = leave;
 function setMouth(on) {

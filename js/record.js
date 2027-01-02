@@ -25,12 +25,19 @@ export function clipName(date, type) {
 
 export const clock = seconds => `0:${String(Math.floor(seconds)).padStart(2, '0')}`;
 
+// Where a picture of one size goes inside another without being stretched: a phone turned while recording.
+export function fitInto(sw, sh, w, h) {
+  const k = Math.min(w / sw, h / sh), near = (a, b) => (Math.abs(a - b) < 4 ? b : a);   // rounding, not a turn
+  const dw = near(sw * k, w), dh = near(sh * k, h);
+  return { x: (w - dw) / 2, y: (h - dh) / 2, w: dw, h: dh };
+}
+
 // video: the camera; layers: the canvases over it; sound: () => the audio engine.
 export function setupRecord({ video, layers, sound, beforeOpen }) {
   const $ = id => document.getElementById(id);
   const button = $('clipBtn'), panel = $('clip'), preview = $('clipVideo');
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
-  let recorder = null, tap = null, startedAt = 0, file = null, url = '';
+  let recorder = null, startedAt = 0, file = null, url = '';
   const able = !!(window.MediaRecorder && canvas.captureStream);
   button.hidden = !able;
 
@@ -40,10 +47,12 @@ export function setupRecord({ video, layers, sound, beforeOpen }) {
     const { width: w, height: h } = canvas;
     g.globalCompositeOperation = 'source-over';
     g.fillStyle = '#2a1410'; g.fillRect(0, 0, w, h);
+    const at = fitInto(layers[0].width, layers[0].height, w, h);
+    g.save(); g.beginPath(); g.rect(at.x, at.y, at.w, at.h); g.clip();
     if (!video.hidden && video.videoWidth) {
-      const k = Math.max(w / video.videoWidth, h / video.videoHeight), vw = video.videoWidth * k, vh = video.videoHeight * k;
+      const k = Math.max(at.w / video.videoWidth, at.h / video.videoHeight), vw = video.videoWidth * k, vh = video.videoHeight * k;
       g.save(); g.translate(w, 0); g.scale(-1, 1);                     // mirrored, as on screen
-      g.drawImage(video, (w - vw) / 2, (h - vh) / 2, vw, vh);
+      g.drawImage(video, (w - vw) / 2, at.y + (at.h - vh) / 2, vw, vh);
       g.restore();
       g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
       g.globalCompositeOperation = 'multiply';
@@ -51,7 +60,8 @@ export function setupRecord({ video, layers, sound, beforeOpen }) {
       g.fillStyle = '#a8573f'; g.fillRect(0, 0, w, h);                 // the tint
       g.globalCompositeOperation = 'source-over';
     }
-    for (const layer of layers) g.drawImage(layer, 0, 0, w, h);
+    for (const layer of layers) g.drawImage(layer, at.x, at.y, at.w, at.h);
+    g.restore();
     const size = Math.round(Math.min(w, h) / 24);                      // signature, so a shared video says where to go
     g.font = `700 ${size}px "Familjen Grotesk",system-ui,sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top';
     g.lineJoin = 'round'; g.lineWidth = size / 4; g.strokeStyle = '#2a1410'; g.fillStyle = '#fff1d6';
@@ -68,16 +78,26 @@ export function setupRecord({ video, layers, sound, beforeOpen }) {
   }
 
   function start() {
+    let tap = null;
     const audio = sound(), size = clipSize(innerWidth, innerHeight, devicePixelRatio);
     canvas.width = size.w; canvas.height = size.h;
     paint();
-    const stream = canvas.captureStream(30);
-    tap = audio.tap();
-    for (const track of tap.stream.getAudioTracks()) stream.addTrack(track);
     const type = pickType(x => MediaRecorder.isTypeSupported(x)), chunks = [];
+    let stream;
+    // A browser may offer recording and still refuse it: the button must not stay stuck on.
+    const giveUp = e => {
+      console.error(e);
+      if (tap) audio.untap(tap);
+      stream?.getTracks().forEach(track => track.stop());
+      tap = recorder = null;
+      label();
+    };
     try {
+      stream = canvas.captureStream(30);
+      tap = audio.tap();
+      for (const track of tap.stream.getAudioTracks()) stream.addTrack(track);
       recorder = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: 5e6 });
-    } catch (e) { console.error(e); audio.untap(tap); return; }
+    } catch (e) { return giveUp(e); }
     const made = recorder, heard = tap;
     made.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     made.onstop = () => {
@@ -89,7 +109,7 @@ export function setupRecord({ video, layers, sound, beforeOpen }) {
       if (chunks.length) show(new File(chunks, clipName(new Date(), kind), { type: kind.split(';')[0] }));
     };
     startedAt = performance.now();
-    made.start(1000);
+    try { made.start(1000); } catch (e) { return giveUp(e); }
     label();
   }
   function stop() { if (recorder?.state === 'recording') recorder.stop(); }
