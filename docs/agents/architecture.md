@@ -14,6 +14,8 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/scales.js`, `js/waves.js` | scale e calamita; forme d'onda, note, Hz | no |
 | `js/modules.js` | elenco dei moduli (filtri, inviluppo, onda, vibrato, impulso, eco, batteria) e ritmi | no |
 | `js/templates.js` | esempi pronti e «sorpresa» | no |
+| `js/share.js` | la scena come dati: salvarla, ricaricarla, metterla in un link | no |
+| `js/share-ui.js` | pulsante «Condividi la scena» nel menu e scena che arriva da un link | DOM |
 | `js/body.js` | da punti di mano e viso a polso, dita, bocca, testa, cenni | no |
 | `js/tracking.js` | webcam e MediaPipe, filtro One Euro, pizzico, abbinamento delle mani | DOM |
 | `js/people.js` | chi suona: uno o due, ruoli (sinistra bocca, destra testa), di chi è ogni mano, «Solo io» | no |
@@ -30,13 +32,14 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `guida.html` | manuale per chi suona, con le sue due versioni; i nomi dell'interfaccia sono marcati `data-ui` e un test li tiene uguali a `js/i18n.js` | |
 | `fonts/` | carattere Familjen Grotesk (latin e latin-ext) con la sua licenza | |
 | `icons/preview.png` | immagine dell'anteprima del link, 1200×630 | |
-| `test/scene.test.mjs`, `test/i18n.test.mjs`, `test/tutorial.test.mjs` | test di logica e dei testi, `node:test` | |
+| `test/scene.test.mjs`, `test/i18n.test.mjs`, `test/tutorial.test.mjs`, `test/share.test.mjs` | test di logica e dei testi, `node:test` | |
 
 ## Contratti
 - **Puntatore:** `{ id, x, y, down, turn?, spread?, tip? }` in pixel dello schermo, già specchiato. `id`: `handN`, `mouse`, `touch…`.
 - **Nota:** numero MIDI, anche con decimali. `target` è la nota esatta, `note` quella che suona.
 - **Filo:** `x, y, half` (lunghezza = volume), `morph` (forma d'onda), `twist` (wah del polso), `notes[4]` (una per accordo del giro).
 - **Modulo:** `a` e `b` da 0 a 1 (giro e lunghezza del braccio); `values(a, b)` li traduce in valori sonori.
+- **Scena salvata (versione 1, `share.js`):** `snapshot(scene)` → dati `{v,k,s,m,w}`, `isScene(d)` li controlla, `restore(scene, d)` li rimette in scena. `x` è in parti del palco, `y` in parti dell'altezza suonabile; i collegamenti persi su schermi diversi vengono riavvicinati. I gesti ripetuti non si salvano. Se il formato cambia, cambia `SCENE_VERSION`. Il link è `#scene=…`: il frammento non arriva al server.
 - **Modi:** `scene.mode` è `build`, `play` (theremin) o `harp`.
 - **Tempo:** lo tiene l'orologio audio; `scene.beat` arriva da `audio.beat(scene)`.
 - **Dalla console e nei test nel browser:** `window.filo = { scene, tracker, audio }`.

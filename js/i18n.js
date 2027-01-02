@@ -26,6 +26,13 @@ const it = {
 
   'start.author': 'Creato da <a href="https://github.com/remvil">Remigio Vildacci</a>',
 
+  'share.name': 'Condividi la scena',
+  'share.about': 'Un link che riapre questi fili, moduli e tempo',
+  'share.copied': 'Link copiato: incollalo dove vuoi',
+  'share.tap': 'Clicca o tocca qui per copiare il link',
+  'share.empty': 'Prima crea un filo',
+  'share.waiting': 'Hai ricevuto una scena: scegli come suonare e si apre.',
+
   'stats.on': 'Contiamo in modo anonimo cosa si usa di Filo.',
   'stats.off': 'Le statistiche anonime sono spente.',
   'stats.what': 'Cosa contiamo',
@@ -209,6 +216,13 @@ const en = {
   'note.failed': 'Hand recognition could not be loaded. Reload the page, or try without it.',
 
   'start.author': 'Made by <a href="https://github.com/remvil">Remigio Vildacci</a>',
+
+  'share.name': 'Share this scene',
+  'share.about': 'A link that reopens these strings, modules and tempo',
+  'share.copied': 'Link copied: paste it anywhere',
+  'share.tap': 'Click or tap here to copy the link',
+  'share.empty': 'Make a string first',
+  'share.waiting': 'Someone sent you a scene: choose how to play and it opens.',
 
   'stats.on': 'We count anonymously what gets used in Filo.',
   'stats.off': 'Anonymous statistics are off.',

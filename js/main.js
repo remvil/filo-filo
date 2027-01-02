@@ -7,6 +7,7 @@ import { HandUI } from './hand-ui.js';
 import { setupMenu } from './menu.js';
 import { setupUsage } from './usage.js';
 import { setupTutorial } from './tutorial.js';
+import { setupShare } from './share-ui.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
 
@@ -71,6 +72,7 @@ function show(on) {
   $('start').hidden = on; $('bar').hidden = !on; $('hint').hidden = !on; $('tune').hidden = $('leave').hidden = !on;
   $('homeTip').hidden = true;
   stayAwake(on);
+  if (on && share.waiting) share.forget();
   if (on && !history.state?.playing) history.pushState({ playing: true }, '');
   setAlone(false);
   for (const id of ['solo', 'mouth', 'head', 'nod']) $(id).disabled = !cameraOn;
@@ -79,12 +81,14 @@ function show(on) {
   fit();
   if (on && !waited) { waited = true; stats.count(`wait:${span((performance.now() - openedAt) / 1000, [5, 15, 30, 60, 180])}`); }
   if (on) { stats.count(cameraOn ? 'input:camera' : byTouch ? 'input:fingers' : 'input:mouse'); stats.start(); } else stats.stop();
+  if (on) share.open();
   if (!on) tutorial.stop();
   else if (!scene.strings.length && !tutorial.start()) menu.examples();   // the first time, the guide comes before the examples
 }
 const menu = setupMenu(scene, { onLoad() { audio.restart(); setMode(scene.mode); } });
 const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const was = nodded; nodded = false; return was; }, cameraOn: () => cameraOn });
 const tutorial = setupTutorial(scene, { onSkip: () => menu.examples() });
+const share = setupShare(scene, { playing: () => playing, onLoad() { tutorial.stop(); menu.close(); audio.restart(); setMode(scene.mode); menu.paint(); } });
 const openedAt = performance.now();
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
 let waited = false;
@@ -274,6 +278,7 @@ function relabel() {
   delete $('clear').dataset.undo;
   for (const b of $('langs').children) b.setAttribute('aria-pressed', b.lang === lang());
   menu.relabel();
+  share.relabel();
   stats.repaint?.();
 }
 for (const b of $('langs').children) b.onclick = () => { setLang(b.lang, { save: true }); relabel(); };
