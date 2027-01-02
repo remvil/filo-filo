@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 const $ = id => document.getElementById(id);
 const byTouch = matchMedia('(pointer:coarse)').matches;
 
-export function setupShare(scene, { playing, onLoad }) {
+export function setupShare(scene, { playing, onBefore, onLoad, onWaiting }) {
   const button = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span');
   button.id = 'share';
   button.append(name, about);
@@ -42,6 +42,7 @@ export function setupShare(scene, { playing, onLoad }) {
   // Take the scene out of the address, so that reloading does not bring it back over later changes.
   function open() {
     if (!waiting) return;
+    onBefore();
     restore(scene, waiting);
     waiting = null;
     onLoad();
@@ -53,7 +54,7 @@ export function setupShare(scene, { playing, onLoad }) {
     const next = sceneIn(location.hash);
     if (!next) return;
     waiting = next;
-    if (playing()) { forget(); open(); } else paint();
+    if (playing()) { forget(); open(); } else { paint(); onWaiting(); }
   });
 
   paint();

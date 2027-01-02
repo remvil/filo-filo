@@ -28,8 +28,8 @@ test('every name built from an id has its text', () => {
 });
 
 test('every key written in the code exists, and the page starts out in Italian', () => {
-  for (const file of ['js/main.js', 'js/menu.js', 'js/draw.js', 'js/usage.js', 'js/modules.js', 'js/tutorial.js', 'js/record.js']) {
-    for (const [, key] of read(file).matchAll(/'((?:start|note|stats|bar|body|menu|hint|duo|stage|full|time|bars|tutorial|clip)\.\w+)'/g)) assert.ok(key in STRINGS.it, `${file}: ${key}`);
+  for (const file of ['js/main.js', 'js/menu.js', 'js/draw.js', 'js/usage.js', 'js/modules.js', 'js/tutorial.js', 'js/record.js', 'js/save-ui.js']) {
+    for (const [, key] of read(file).matchAll(/'((?:start|note|stats|bar|body|menu|hint|duo|stage|full|time|bars|tutorial|clip|save)\.\w+)'/g)) assert.ok(key in STRINGS.it, `${file}: ${key}`);
   }
   const page = read('index.html');
   const marked = [...page.matchAll(/<(\w+)[^>]*? data-i18n="([\w.]+)"[^>]*>(.*?)<\/\1>/g)];

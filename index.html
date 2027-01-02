@@ -102,7 +102,7 @@ li b{display:block;font-size:18px}
 .go{display:flex;flex-wrap:wrap;gap:10px}#guide{align-self:center;padding:10px 6px;color:inherit}
 #statsLine,#author{font-size:14px;margin-block:6px 0!important}#statsLine a,#author a{color:inherit}
 .link,.link:hover{min-height:0;padding:4px 6px;background:none;text-decoration:underline}
-#sharedNote{margin-block:16px 0!important;font-weight:700;color:#ffd14d}
+#sharedNote,#savedNote{margin-block:16px 0!important;font-weight:700;color:#ffd14d}#sharedNote+#savedNote{margin-top:4px!important;font-weight:500}
 #note{min-height:1.45em;margin-block:14px 0!important;font-size:14px}
 @media(max-width:1100px){#patches{grid-template-columns:repeat(3,1fr)}#hint,#tutorial{bottom:124px}}
 @media(max-width:760px){#scales,#patches,#switches{grid-template-columns:1fr 1fr}#roots{grid-template-columns:repeat(6,1fr)}.pair{grid-template-columns:1fr}#menu button{min-height:52px;font-size:16px}#tune{right:16px}#menu{padding:90px 16px 24px}.tabs{margin:0 0 16px}#menu .tabs button{padding:0 14px}#menu #examples button,#menu #body button{min-height:120px;padding:12px}#menu b{font-size:19px}#menu span{font-size:14px}}
@@ -138,6 +138,7 @@ try { if ((localStorage.getItem('filo-lang') || (/^it\b/i.test(navigator.languag
   </ol>
   <div class="go"><button data-i18n="start.camera" class="main" id="goCam">Accendi la telecamera</button><button data-i18n="start.mouse" id="goMouse">Prova con il mouse</button><a data-i18n="start.guide" id="guide" href="guida.html">Come si suona</a></div>
   <p id="sharedNote" role="status" hidden></p>
+  <p id="savedNote" role="status" hidden><span id="savedText"></span> <button id="startEmpty" class="link" data-no-hand></button></p>
   <p data-i18n="note.privacy" id="note" role="status">Le immagini restano sul tuo dispositivo: il riconoscimento avviene nel browser.</p>
   <p id="author" data-i18n="start.author">Creato da <a href="https://github.com/remvil">Remigio Vildacci</a></p>
   <p id="statsLine" hidden><span id="statsNote"></span> <a data-i18n="stats.what" href="privacy.html">Cosa contiamo</a> <button id="statsOff" class="link" data-no-hand>Disattiva</button></p>

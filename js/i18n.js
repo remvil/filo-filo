@@ -33,6 +33,14 @@ const it = {
   'share.empty': 'Prima crea un filo',
   'share.waiting': 'Hai ricevuto una scena: scegli come suonare e si apre.',
 
+  'save.found': 'La tua scena è salvata: la ritrovi quando inizi.',
+  'save.empty': 'Parti da vuoto',
+  'save.emptied': 'Parti da vuoto. La scena di prima è nel Menu, in Esempi.',
+  'save.safe': 'La tua non si perde: la ritrovi nel Menu, in Esempi.',
+  'save.kept': 'La scena che avevi è nel Menu, in Esempi',
+  'save.back': 'La tua scena di prima',
+  'save.back.about': 'Quella messa da parte: riprendila',
+
   'stats.on': 'Contiamo in modo anonimo cosa si usa di Filo.',
   'stats.off': 'Le statistiche anonime sono spente.',
   'stats.what': 'Cosa contiamo',
@@ -231,6 +239,14 @@ const en = {
   'share.tap': 'Click or tap here to copy the link',
   'share.empty': 'Make a string first',
   'share.waiting': 'Someone sent you a scene: choose how to play and it opens.',
+
+  'save.found': 'Your scene is saved: it is there when you start.',
+  'save.empty': 'Start empty',
+  'save.emptied': 'Starting empty. The scene you had is in the Menu, under Examples.',
+  'save.safe': 'Yours is not lost: find it in the Menu, under Examples.',
+  'save.kept': 'The scene you had is in the Menu, under Examples',
+  'save.back': 'Your earlier scene',
+  'save.back.about': 'The one put aside: bring it back',
 
   'stats.on': 'We count anonymously what gets used in Filo.',
   'stats.off': 'Anonymous statistics are off.',

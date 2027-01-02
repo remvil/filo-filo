@@ -9,6 +9,8 @@ import { setupUsage } from './usage.js';
 import { setupTutorial } from './tutorial.js';
 import { setupShare } from './share-ui.js';
 import { setupRecord } from './record.js';
+import { createSaves } from './save.js';
+import { setupSave } from './save-ui.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
 
@@ -23,6 +25,7 @@ const fingers = new Map();                       // on a touch screen every fing
 const byTouch = matchMedia('(pointer:coarse)').matches;
 const mouse = { id: 'mouse', x: -999, y: -999, down: false, over: false, turn: 0 };
 let audio = null, playing = false, cameraOn = false, mouthOn = false, headOn = false, nods = null, mix = 0, nodded = false, wahSeen = false, phase = 0, last = 0;
+let live = false, savedAt = 0, news = '', newsUntil = 0;   // live: the stage holds the player's scene, worth saving
 
 function fit() {
   const bar = $('bar').offsetHeight;
@@ -44,7 +47,12 @@ async function stayAwake(on) {
     else { await awake?.release(); awake = null; }
   } catch { /* not available, or the page is hidden */ }
 }
-document.addEventListener('visibilitychange', () => { if (playing && document.visibilityState === 'visible') stayAwake(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') store();
+  else if (playing) stayAwake(true);
+});
+addEventListener('pagehide', () => store());
+function store() { if (live) saves.save(scene); }
 
 // Full screen. iPhones do not offer it to pages: there, adding Filo to the Home Screen does the same.
 const page = document.documentElement, enterFull = page.requestFullscreen || page.webkitRequestFullscreen;
@@ -82,14 +90,31 @@ function show(on) {
   fit();
   if (on && !waited) { waited = true; stats.count(`wait:${span((performance.now() - openedAt) / 1000, [5, 15, 30, 60, 180])}`); }
   if (on) { stats.count(cameraOn ? 'input:camera' : byTouch ? 'input:fingers' : 'input:mouse'); stats.start(); } else stats.stop();
-  if (on) share.open();
-  if (!on) tutorial.stop();
-  else if (!scene.strings.length && !tutorial.start()) menu.examples();   // the first time, the guide comes before the examples
+  if (!on) { tutorial.stop(); saved.paint(); return; }
+  // A link wins over the saved scene, which is then put aside.
+  let filled = share.waiting;
+  if (filled) share.open();
+  else if ((filled = saves.resume(scene))) { audio.restart(); setMode(scene.mode); menu.paint(); }
+  live = true;
+  saved.paint();
+  if (!filled && !scene.strings.length && !tutorial.start()) menu.examples();   // the first time, the guide comes before the examples
 }
 const menu = setupMenu(scene, { onLoad() { audio.restart(); setMode(scene.mode); } });
 const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const was = nodded; nodded = false; return was; }, cameraOn: () => cameraOn });
 const tutorial = setupTutorial(scene, { onSkip: () => menu.examples() });
-const share = setupShare(scene, { playing: () => playing, onLoad() { tutorial.stop(); menu.close(); audio.restart(); setMode(scene.mode); menu.paint(); } });
+// A scene has just arrived from outside the menu's examples: show it.
+function showScene() { tutorial.stop(); menu.close(); audio.restart(); setMode(scene.mode); menu.paint(); }
+const saves = createSaves(() => localStorage);
+const share = setupShare(scene, {
+  playing: () => playing,
+  onBefore() {
+    store();
+    if (saves.keep()) { news = 'save.kept'; newsUntil = performance.now() + 8000; }
+  },
+  onLoad() { saves.received(scene); showScene(); saved.paint(); },
+  onWaiting: () => saved.paint(),
+});
+const saved = setupSave(saves, { waiting: () => share.waiting, onBack() { store(); if (saves.swap(scene)) showScene(); saved.paint(); } });
 const openedAt = performance.now();
 const clip = setupRecord({ video, layers: [canvas, $('over')], sound: () => audio, beforeOpen: () => menu.close() });
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
@@ -134,6 +159,7 @@ $('goCam').onclick = async () => {
 function leave() {
   clip.stop();
   tracker.stop(); cameraOn = false; setMouth(false); setHead(false); setNods(false); audio?.speak(null);
+  store(); live = false; newsUntil = 0;
   scene.clear(); audio?.sync(scene); menu.close();
   video.hidden = $('tint').hidden = true;
   show(false);
@@ -155,7 +181,7 @@ function setAlone(on) {
   $('solo').setAttribute('aria-pressed', on);
 }
 $('solo').onclick = () => setAlone(!tracker.people.alone);
-let wasDuo = false, news = '', newsUntil = 0;
+let wasDuo = false;
 function watchDuo(now) {
   if (tracker.duo === wasDuo) return;
   wasDuo = tracker.duo;
@@ -243,7 +269,7 @@ canvas.onpointerleave = e => { if (!mouse.down) mouse.over = false; };
 const t0Harp = () => scene.beamHits.size > 6;   // by now the player knows how the harp works
 function hint() {
   if (document.body.dataset.panel) return '';
-  if (cameraOn && performance.now() < newsUntil) return t(news);
+  if (performance.now() < newsUntil) return t(news);
   const hands = tracker.tracks;
   if (scene.mode === 'play') {
     if (scene.leads.some(l => l.by)) return wahSeen || (byTouch && !cameraOn) ? '' : t(cameraOn ? 'hint.wahCamera' : 'hint.wahMouse');
@@ -283,6 +309,7 @@ function relabel() {
   menu.relabel();
   share.relabel();
   clip.relabel();
+  saved.relabel();
   stats.repaint?.();
 }
 for (const b of $('langs').children) b.onclick = () => { setLang(b.lang, { save: true }); relabel(); };
@@ -343,6 +370,7 @@ function frame() {
   painter.begin(scene.w, scene.h); top.begin(scene.w, scene.h);
   if (playing) {
     watchDuo(now);
+    if (now - savedAt > 1000) { savedAt = now; store(); }
     const hands = tracker.tracks;
     const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), now);
     scene.beat = audio.beat(scene);
