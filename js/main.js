@@ -132,6 +132,7 @@ const room = setupRoom(scene, {
   audio: () => audio,
   start() { ensureAudio(); if (!playing) show(true); },
   retuned: () => menu.paint(),
+  camera: () => (cameraOn ? video.srcObject : null),
 });
 const openedAt = performance.now();
 const clip = setupRecord({ video, layers: [canvas, $('over')], sound: () => audio, beforeOpen: () => menu.close() });

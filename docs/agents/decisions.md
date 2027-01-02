@@ -5,7 +5,7 @@ Una riga ciascuna: cosa e perché. Non rimetterle in discussione senza una richi
 ## Progetto
 - Separato da Volante: Volante è solo un riferimento per i suoni.
 - Nessuna build e nessuna dipendenza npm: si apre da un link e si modifica senza strumenti.
-- MediaPipe è copiato in `lib/`: tutto gira nel browser e il video non esce dal dispositivo.
+- MediaPipe è copiato in `lib/`: tutto gira nel browser. Il video esce solo in una stanza, se acceso da chi suona, diretto fra browser (WebRTC).
 - Si pubblica direttamente da `main`: il progetto è piccolo.
 
 ## Suono e gesti

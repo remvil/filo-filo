@@ -1,6 +1,7 @@
 // The panel of a room: join, who is there, the delay, a click to compare by ear.
 import { SEND_MS, roomIn, newCode, stateOf, guestScene, guestFace, bestOffset, sample, median } from './room.js';
 import { Audio } from './audio.js';
+import { createVideo } from './room-video.js';
 import { drawGuests, inkOf } from './room-draw.js';
 import { SCALES } from './scales.js';
 import { t } from './i18n.js';
@@ -10,11 +11,12 @@ const SERVER = location.hostname === 'remvil.github.io' ? 'wss://filo-filo-rooms
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export function setupRoom(scene, { audio, start, retuned }) {
+export function setupRoom(scene, { audio, start, retuned, camera }) {
   let code = roomIn(location.hash), socket = null, me = 0, host = 0, t0 = 0, offset = 0, note = '';
   let sent = '', sentAt = 0, tuned = '', echoAt = 0, pingAt = 0, originAt = 0, click = false;
   const players = new Map(), samples = [];           // id -> { name, delays, state, engine }
   let closed = false;                                // folded away, to leave the stage free
+  let sharing = false, showing = false;              // my camera goes to the others only when I say so
 
   const make = (tag, props = {}, ...inside) => {
     const el = Object.assign(document.createElement(tag), props);
@@ -24,11 +26,12 @@ export function setupRoom(scene, { audio, start, retuned }) {
   const title = make('button', { type: 'button' }), name = make('input', { maxLength: 16, autocomplete: 'nickname' });
   const go = make('button', { type: 'button' }), link = make('button', { type: 'button' }), beat = make('button', { type: 'button' }), out = make('button', { type: 'button' });
   const toast = make('div', { id: 'roomToast', role: 'status', hidden: true });
+  const cam = make('button', { type: 'button' }), videos = make('div', { id: 'roomVideos' });
   const list = make('ul'), info = make('p', { role: 'status' });
-  const box = make('section', { id: 'room' }, title, name, go, list, info, link, beat, out);
-  document.head.append(make('style', { textContent: '#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room li span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}#roomToast{position:fixed;z-index:5;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff1d6;color:#2a1410;font-weight:700;white-space:nowrap;pointer-events:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
+  const box = make('section', { id: 'room' }, title, name, go, list, info, link, beat, cam, out);
+  document.head.append(make('style', { textContent: '#roomVideos{position:fixed;z-index:3;right:8px;bottom:130px;display:flex;flex-direction:column;gap:6px;pointer-events:none}#roomVideos figure{margin:0;width:200px;border:3px solid;border-radius:14px;overflow:hidden;background:#2a1410}#roomVideos video{display:block;width:100%;transform:scaleX(-1)}#roomVideos figcaption{padding:2px 8px;font:700 13px system-ui;color:#fff1d6}@media(max-width:600px){#roomVideos figure{width:108px}}#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room li span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}#roomToast{position:fixed;z-index:5;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);padding:12px 20px;border-radius:24px;background:#fff1d6;color:#2a1410;font-weight:700;white-space:nowrap;pointer-events:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
   // Still a trial: on the public site the panel is there only for who asks for it (?stanze, or a room link).
-  if (location.hostname !== 'remvil.github.io' || code || new URLSearchParams(location.search).has('stanze')) document.body.append(box, toast);
+  if (location.hostname !== 'remvil.github.io' || code || new URLSearchParams(location.search).has('stanze')) document.body.append(box, toast, videos);
   try { name.value = localStorage.getItem('filo-nickname') || ''; } catch { /* no storage */ }
 
   // Who comes and goes, said where it is seen even with the panel folded.
@@ -50,7 +53,8 @@ export function setupRoom(scene, { audio, start, retuned }) {
     box.classList.toggle('closed', closed);
     name.placeholder = t('room.nickname'); name.hidden = inside;
     go.textContent = t(code ? 'room.join' : 'room.create'); go.hidden = inside;
-    link.textContent = t('room.copy'); link.hidden = beat.hidden = out.hidden = list.hidden = !inside;
+    link.textContent = t('room.copy'); link.hidden = beat.hidden = cam.hidden = out.hidden = list.hidden = !inside;
+    cam.textContent = t(sharing ? 'room.camOn' : 'room.camOff');
     beat.textContent = t(click ? 'room.clickOff' : 'room.clickOn');
     out.textContent = t('room.leave');
     const rows = !inside ? [] : [
@@ -63,7 +67,7 @@ export function setupRoom(scene, { audio, start, retuned }) {
       }),
     ];
     list.replaceChildren(...rows);
-    info.textContent = note ? t(note) : inside && !players.size ? t('room.alone') : inside ? t('room.delay') : '';
+    info.textContent = note ? t(note) : sharing ? t(camera() ? 'room.camNote' : 'room.camNeeded') : inside && !players.size ? t('room.alone') : inside ? t('room.delay') : '';
   }
 
   // Play what another player last sent, on an engine of their own.
@@ -76,7 +80,25 @@ export function setupRoom(scene, { audio, start, retuned }) {
     p.engine.sync(guestScene(scene, p.state), head);
     p.engine.speak(mouth, mix);
   }
-  const drop = id => { players.get(id)?.engine?.destroy(); players.delete(id); };
+  const link2 = createVideo({
+    me: () => me,
+    signal: (to, data) => send({ t: 'signal', to, data }),
+    shown(id, stream) {
+      const p = players.get(id);
+      if (!p) return;
+      if (!p.tile) {
+        const screen = make('video', { muted: true, autoplay: true, playsInline: true });
+        p.tile = make('figure', { hidden: true }, screen, make('figcaption', { textContent: p.name }));
+        p.tile.style.borderColor = inkOf(id);
+        videos.append(p.tile);
+      }
+      p.tile.firstChild.srcObject = stream;
+      p.tile.firstChild.play().catch(() => {});
+      showTile(p);
+    },
+  });
+  const showTile = p => { if (p.tile) p.tile.hidden = !p.state?.cam; };
+  const drop = id => { const p = players.get(id); p?.engine?.destroy(); p?.tile?.remove(); link2.drop(id); players.delete(id); };
 
   const send = data => { if (socket?.readyState === 1) socket.send(JSON.stringify(data)); };
   const ping = () => send({ t: 'ping', c: performance.now() });
@@ -84,7 +106,7 @@ export function setupRoom(scene, { audio, start, retuned }) {
   function leave(why = '') {
     const s = socket; socket = null; me = 0; s?.close();
     for (const id of [...players.keys()]) drop(id);
-    samples.length = 0; sent = tuned = ''; click = false;
+    samples.length = 0; sent = tuned = ''; click = false; sharing = showing = false;
     if (audio()) { audio().origin = null; audio().click = false; audio().restart(); }
     note = why; paint();
   }
@@ -107,7 +129,8 @@ export function setupRoom(scene, { audio, start, retuned }) {
       offset = bestOffset(samples);
       return;
     } else if (!p) return;
-    else if (m.t === 'state' && m.s) { p.state = m.s; return play(p); }
+    else if (m.t === 'state' && m.s) { p.state = m.s; showTile(p); return play(p); }
+    else if (m.t === 'signal') return link2.receive(m.from, m.data);
     else if (m.t === 'pluck') {
       const [pitch, force, bright] = Array.isArray(m.p) ? m.p : [];
       if ([pitch, force, bright].every(Number.isFinite)) (p.engine || audio()).pluck({ note: clamp(pitch, 0, 127), force: clamp(force, 0, 1), bright: clamp(bright, 0, 1), delay: 0 });
@@ -141,6 +164,7 @@ export function setupRoom(scene, { audio, start, retuned }) {
     try { await navigator.clipboard.writeText(location.href); link.textContent = t('room.copied'); } catch { prompt(t('room.copy'), location.href); }
   };
   title.onclick = () => { closed = !closed; paint(); };
+  cam.onclick = () => { sharing = !sharing; sent = ''; paint(); };
   beat.onclick = () => { click = !click; audio().click = click; paint(); };
   out.onclick = () => leave();
   paint();
@@ -164,8 +188,11 @@ export function setupRoom(scene, { audio, start, retuned }) {
         if (JSON.stringify(tune) !== tuned && players.size) { tuned = JSON.stringify(tune); send(tune); }
       }
       for (const p of players.values()) play(p);
+      const stream = sharing ? camera() : null;
+      link2.send(players.keys(), stream?.getVideoTracks()[0] || null);
+      if (!!stream !== showing) { showing = !!stream; paint(); }
       if (now - sentAt >= SEND_MS && players.size) {
-        const state = stateOf(scene, face), text = JSON.stringify(state);
+        const state = { ...stateOf(scene, face), cam: showing ? 1 : 0 }, text = JSON.stringify(state);
         if (text !== sent) { sent = text; sentAt = now; send({ t: 'state', s: state }); }
       }
     },

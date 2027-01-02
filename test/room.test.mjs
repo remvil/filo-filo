@@ -72,6 +72,10 @@ test('the server passes messages to the others, never back', () => {
   relay(players, players[2], '{"t":"ping","c":7}', 5);
   assert.deepEqual(got, [[3, { t: 'pong', c: 7, now: 5 }]]);
   got.length = 0;
+  relay(players, players[0], JSON.stringify({ t: 'signal', to: 2, data: 'x'.repeat(MAX_BYTES) }), 5);
+  assert.deepEqual(got.map(g => g[0]), [2]);
+  got.length = 0;
+  relay(players, players[0], JSON.stringify({ t: 'state', s: 'x'.repeat(MAX_BYTES) }), 5);
   for (const bad of ['{"t":"welcome"}', 'no', 'x'.repeat(MAX_BYTES + 1)]) relay(players, players[0], bad, 5);
   assert.deepEqual(got, []);
   assert.equal(cleanName('  <b>Remi\u0007 '), 'bRemi');

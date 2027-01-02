@@ -36,6 +36,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/room.js` | stanze (prova; sul sito il pannello c'è solo con `?stanze` o `#room=`): cosa viaggia fra i giocatori, orologio condiviso | no |
 | `js/room-ui.js` | pannello «Stanza», collegamento, voci degli altri | DOM |
 | `js/room-draw.js` | gli altri disegnati sul proprio palco: fili, moduli, mani o puntatore, ognuno col suo colore | canvas |
+| `js/room-video.js` | video fra i browser (WebRTC, solo STUN); il server inoltra i messaggi `signal` | WebRTC |
 | `server/` | Worker `filo-filo-rooms`: un Durable Object per stanza che inoltra i messaggi (`relay.js` si prova da solo); serve anche una copia dell'app (`.assetsignore`) | Cloudflare |
 | `js/i18n.js` | tutti i testi in italiano e inglese, scelta della lingua, traduzione della pagina | no (solo `translatePage` usa il DOM) |
 | `index.html` | pagina e stili; i testi marcati `data-i18n` ripetono quelli italiani di `i18n.js` | |
