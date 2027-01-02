@@ -13,7 +13,7 @@
 //   stats.during('seconds', () => scene.mode);           time spent on each value, as "seconds:harp"
 //
 // What leaves the device: app, version, type of system, browser, device and language, the site the
-// visitor came from (or the ?da= tag of the link), seconds of use, the clock's distance from UTC
+// visitor came from (or the ?fr= tag of the link), seconds of use, the clock's distance from UTC
 // (for the local hour, and to tell if the place is believable), the list of features used and
 // how many seconds after the start each was first used.
 // Who opens the page without starting is counted too, as a visit. The id is made up when the page opens and is never stored, so visits cannot be linked.
@@ -39,7 +39,9 @@ export function browserOf(agent) {
 }
 // Only the name of the site, never the full address.
 export function sourceOf(search, referrer, here) {
-  const tag = (new URLSearchParams(search).get('da') || '').toLowerCase();
+  const params = new URLSearchParams(search);
+  // 'da' is the old name: links already shared still carry it.
+  const tag = (params.get('fr') || params.get('da') || '').toLowerCase();
   if (/^[a-z0-9][a-z0-9-]{0,29}$/.test(tag)) return tag;
   try { const { hostname } = new URL(referrer); return hostname === here ? '' : hostname.replace(/^www\./, ''); } catch { return ''; }
 }
