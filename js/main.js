@@ -15,6 +15,7 @@ import { setupSave } from './save-ui.js';
 import { setupRoom } from './room-ui.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
+import { VERSION } from './version.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage'), video = $('cam');
@@ -330,6 +331,7 @@ function hint() {
 // The language is chosen on the start screen; everything already written is written again.
 function relabel() {
   translatePage();
+  $('version').textContent = t('start.version', { v: VERSION });
   cells.forEach((b, i) => b.setAttribute('aria-label', t('bar.chord', { n: i + 1 })));
   delete $('clear').dataset.undo;
   for (const b of $('langs').children) b.setAttribute('aria-pressed', b.lang === lang());

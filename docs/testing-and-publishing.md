@@ -22,6 +22,12 @@ Il file va servito da un server: aperto con un doppio clic i moduli non si caric
 Telecamera, audio vero, telefoni e Safari non si provano in automatico. Ciò che resta da provare è nelle issue con l'etichetta `needs-device`. Nel browser, `window.filo = { scene, tracker, audio }` serve a ispezionare lo stato.
 
 ## Pubblicazione
-GitHub Pages pubblica `main` su https://remvil.github.io/filo-filo/ a ogni push, senza build: **un push su `main` arriva subito a chi suona**. Prima: `npm test` verde. La versione contata dalle statistiche è `VERSION` in `js/usage.js`.
+GitHub Pages pubblica `main` su https://remvil.github.io/filo-filo/ a ogni push, senza build: **un push su `main` arriva subito a chi suona**. Prima: `npm test` verde.
+
+### Nuova versione
+1. Cambia il numero in `js/version.js`: lo mostrano la schermata iniziale e le statistiche.
+2. Aggiungi in `novita.html` una sezione con numero, data e novità, in italiano e in inglese, sopra le precedenti.
+3. `npm test`, poi `main`.
+4. Segna il commit con un tag: `git tag v1.4 && git push origin v1.4`. Per rivedere una versione: `git switch --detach v1.4`.
 
 Il server delle stanze (prova, [#18](https://github.com/remvil/filo-filo/issues/18)) è il Worker `filo-filo-rooms` su Cloudflare, che serve anche una copia dell'app. Si pubblica da `main` con `npx wrangler deploy -c server/wrangler.jsonc`.

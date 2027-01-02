@@ -24,6 +24,7 @@ const it = {
   'note.busy': 'La telecamera è usata da un altro programma. Chiudilo e riprova.',
   'note.failed': 'Non riesco a caricare il riconoscimento delle mani. Ricarica la pagina, oppure prova senza.',
 
+  'start.version': 'Versione {v}: le novità',
   'start.author': 'Creato da <a href="https://github.com/remvil">Remigio Vildacci</a>',
 
   'share.name': 'Condividi la scena',
@@ -273,6 +274,7 @@ const en = {
   'note.busy': 'Another program is using the camera. Close it and try again.',
   'note.failed': 'Hand recognition could not be loaded. Reload the page, or try without it.',
 
+  'start.version': 'Version {v}: what is new',
   'start.author': 'Made by <a href="https://github.com/remvil">Remigio Vildacci</a>',
 
   'share.name': 'Share this scene',

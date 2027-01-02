@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Novità di Filo Filo</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0 auto;max-width:680px;padding:40px 24px;background:#2a1410;color:#fff1d6;font:500 17px/1.6 "Familjen Grotesk",system-ui,sans-serif}h1{line-height:1.1;font-size:38px}h2{font-size:21px;margin:30px 0 6px}a{color:#ffd14d}p,ul{margin:0 0 12px}</style></head><body>
+<main lang="it">
+<h1>Novità di Filo Filo</h1>
+<h2>Versione 1.4 · 2 gennaio 2027</h2>
+<ul><li>Una versione in inglese, e un nuovo logo.</li><li>Il manuale <a href="guida.html">Come si suona</a>.</li><li>Il primo minuto guidato: pizzica, muovi, lascia.</li><li>Il video di quello che suoni, fino a 30 secondi, da salvare o condividere.</li><li>Il link per condividere la tua scena.</li><li>La tua scena resta sul dispositivo e la ritrovi quando torni.</li><li>Nuovi suoni: corde pizzicate, campane e basso.</li><li>Il looper: «Registra frase», e ci suoni sopra a tempo.</li></ul>
+<p><a href="./">Torna a Filo Filo</a></p>
+</main>
+<main lang="en" hidden>
+<h1>What is new in Filo Filo</h1>
+<h2>Version 1.4 · 2 January 2027</h2>
+<ul><li>An English version, and a new logo.</li><li>The guide <a href="guida.html">How to play</a>.</li><li>A guided first minute: pinch, move, let go.</li><li>A video of what you play, up to 30 seconds, to save or share.</li><li>A link to share your scene.</li><li>Your scene stays on the device and is there when you come back.</li><li>New sounds: plucked strings, bells and bass.</li><li>The looper: “Record phrase”, then play over it in time.</li></ul>
+<p><a href="./">Back to Filo Filo</a></p>
+</main>
+<script type="module">
+// Same language as the app: the saved choice, otherwise the browser's.
+import { lang } from './js/i18n.js';
+document.documentElement.lang = lang();
+for (const m of document.querySelectorAll('main')) m.hidden = m.lang !== lang();
+document.title = document.querySelector(`main[lang=${lang()}] h1`).textContent;
+</script>
+</body></html>

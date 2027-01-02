@@ -1,6 +1,7 @@
 // What Filo counts, and how to switch it off. The rest is in stats.js, the same for every app.
 import { WAVES } from './waves.js';
 import { t } from './i18n.js';
+import { VERSION } from './version.js';
 
 // Some ad blockers stop any file called "stats". That is their owner's choice: nothing is counted, and Filo works all the same.
 let createStats;
@@ -9,7 +10,6 @@ try { ({ createStats } = await import('./stats.js')); } catch {
   createStats = () => ({ available: false, on: false, set: nothing, start: nothing, stop: nothing, count: nothing, watch: nothing, follow: nothing, during: nothing });
 }
 
-const VERSION = '1.3';
 const STATS_URL = 'https://app-stats.remvil-apps.workers.dev/session';   // empty: nothing is sent
 
 const NOTES = ['do', 'do-diesis', 're', 're-diesis', 'mi', 'fa', 'fa-diesis', 'sol', 'sol-diesis', 'la', 'la-diesis', 'si'];

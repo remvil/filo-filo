@@ -6,6 +6,7 @@ import { SCALES, MAGNETS } from '../js/scales.js';
 import { WAVES } from '../js/waves.js';
 import { MODULES, BEATS, timeName } from '../js/modules.js';
 import { TEMPLATES } from '../js/templates.js';
+import { VERSION } from '../js/version.js';
 
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 const holes = s => (s.match(/\{\w+\}/g) || []).sort();
@@ -60,6 +61,14 @@ test('numbers and note values follow the language', () => {
 test('the privacy page says the same things in both languages', () => {
   const page = read('privacy.html');
   const shape = l => page.match(new RegExp(`<main lang="${l}"[^>]*>([\\s\\S]*?)</main>`))[1].match(/<(h1|h2|p|ul|li|a)\b/g);
+  assert.deepEqual(shape('en'), shape('it'));
+});
+
+test('the news page has the current version and says the same things in both languages', () => {
+  const page = read('novita.html');
+  const part = l => page.match(new RegExp(`<main lang="${l}"[^>]*>([\\s\\S]*?)</main>`))[1];
+  for (const l of ['it', 'en']) assert.ok(part(l).includes(` ${VERSION} ·`), l);
+  const shape = l => part(l).match(/<(h1|h2|p|ul|li|a)\b/g);
   assert.deepEqual(shape('en'), shape('it'));
 });
 
