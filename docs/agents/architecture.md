@@ -23,6 +23,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/draw.js` | tutto il disegno su canvas (`Painter`) | canvas |
 | `js/hand-ui.js` | premere i pulsanti HTML pizzicando | DOM |
 | `js/menu.js` | pannello Menu: esempi, scala e tempo, viso e audio | DOM |
+| `js/record.js` | video di 30 secondi al massimo: unisce telecamera e canvas, prende l'audio da `audio.tap()`, salva o condivide | DOM (le funzioni esportate no) |
 | `js/main.js` | collega tutto, avvio, uscita, schermo intero, ciclo | DOM |
 | `js/tutorial.js` | primo minuto guidato (pizzica, muovi, lascia): legge lo stato di `scene` e non lo cambia; `Tutorial` si prova da solo, `setupTutorial` disegna il riquadro; «già visto» in `localStorage` (`filo-tutorial`) | solo `setupTutorial` usa il DOM |
 | `js/usage.js` | cosa si conta, `VERSION` | DOM |
@@ -32,7 +33,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `guida.html` | manuale per chi suona, con le sue due versioni; i nomi dell'interfaccia sono marcati `data-ui` e un test li tiene uguali a `js/i18n.js` | |
 | `fonts/` | carattere Familjen Grotesk (latin e latin-ext) con la sua licenza | |
 | `icons/preview.png` | immagine dell'anteprima del link, 1200×630 | |
-| `test/scene.test.mjs`, `test/i18n.test.mjs`, `test/tutorial.test.mjs`, `test/share.test.mjs` | test di logica e dei testi, `node:test` | |
+| `test/scene.test.mjs`, `test/i18n.test.mjs`, `test/tutorial.test.mjs`, `test/share.test.mjs`, `test/record.test.mjs` | test di logica e dei testi, `node:test` | |
 
 ## Contratti
 - **Puntatore:** `{ id, x, y, down, turn?, spread?, tip? }` in pixel dello schermo, già specchiato. `id`: `handN`, `mouse`, `touch…`.

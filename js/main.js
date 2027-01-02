@@ -8,6 +8,7 @@ import { setupMenu } from './menu.js';
 import { setupUsage } from './usage.js';
 import { setupTutorial } from './tutorial.js';
 import { setupShare } from './share-ui.js';
+import { setupRecord } from './record.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
 
@@ -90,6 +91,7 @@ const stats = setupUsage(scene, tracker, { mix: () => mix, tempo: () => { const 
 const tutorial = setupTutorial(scene, { onSkip: () => menu.examples() });
 const share = setupShare(scene, { playing: () => playing, onLoad() { tutorial.stop(); menu.close(); audio.restart(); setMode(scene.mode); menu.paint(); } });
 const openedAt = performance.now();
+const clip = setupRecord({ video, layers: [canvas, $('over')], sound: () => audio, beforeOpen: () => menu.close() });
 const span = (s, steps) => { const i = steps.findIndex(n => s < n); return i < 0 ? `over-${steps.at(-1)}s` : `${i ? steps[i - 1] : 0}-${steps[i]}s`; };
 let waited = false;
 
@@ -130,6 +132,7 @@ $('goCam').onclick = async () => {
 };
 
 function leave() {
+  clip.stop();
   tracker.stop(); cameraOn = false; setMouth(false); setHead(false); setNods(false); audio?.speak(null);
   scene.clear(); audio?.sync(scene); menu.close();
   video.hidden = $('tint').hidden = true;
@@ -279,6 +282,7 @@ function relabel() {
   for (const b of $('langs').children) b.setAttribute('aria-pressed', b.lang === lang());
   menu.relabel();
   share.relabel();
+  clip.relabel();
   stats.repaint?.();
 }
 for (const b of $('langs').children) b.onclick = () => { setLang(b.lang, { save: true }); relabel(); };
@@ -348,7 +352,7 @@ function frame() {
     for (const p of scene.plucked.splice(0)) audio.pluck(p);
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
-    const bpm = nods && tracker.pose && nods.next(tracker.pose.nod, now);
+    const bpm = nods && !clip.open && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);
     paintTransport();
@@ -364,6 +368,7 @@ function frame() {
     const text = guided ? '' : hint();
     if ($('hint').textContent !== text) $('hint').textContent = text;
     $('hint').hidden = !text;
+    clip.frame(now);
   } else demo(now);
   requestAnimationFrame(frame);
 }

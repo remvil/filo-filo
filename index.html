@@ -78,6 +78,11 @@ button:disabled{opacity:.45;cursor:default}
 #cells{display:flex;gap:8px;pointer-events:auto}
 .cell{width:56px;padding:0;font-size:18px;font-weight:700}
 .cell[aria-pressed=true]{background:linear-gradient(90deg,#fff1d6 var(--done,0%),#ffd14d var(--done,0%))}
+#clipBtn{display:flex;align-items:center;gap:8px}#clipBtn i{width:14px;height:14px;border-radius:7px;background:var(--red)}
+#clipBtn[aria-pressed=true]{background:var(--red);color:#2a1410;font-variant-numeric:tabular-nums}#clipBtn[aria-pressed=true] i{border-radius:2px;background:#2a1410}
+#clip{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));background:#2a1410f2;text-align:center}
+#clip video{max-width:min(100%,900px);max-height:66%;min-height:0;border-radius:18px;background:#000}#clip p{margin:0;max-width:520px}#clip .go{justify-content:center}
+.clip-open #tune,.clip-open #leave,.clip-open #bar,.clip-open #hint,.clip-open #tutorial{display:none!important}
 .panel-open #stage{opacity:.2}.panel-open #bar{visibility:hidden}
 #hint{position:fixed;bottom:72px;left:16px;right:16px;margin-inline:auto;width:max-content;max-width:calc(100% - 32px);padding:9px 18px;border-radius:20px;background:#2a1410d9;text-align:center;pointer-events:none}
 #tutorial{position:fixed;bottom:72px;left:16px;right:16px;margin-inline:auto;width:max-content;max-width:min(520px,calc(100% - 32px));display:grid;justify-items:center;gap:8px;padding:14px 22px;border-radius:24px;background:#2a1410e6;text-align:center;pointer-events:none}
@@ -182,7 +187,13 @@ try { if ((localStorage.getItem('filo-lang') || (/^it\b/i.test(navigator.languag
 <div id="tune" hidden>
   <span id="status" role="status"></span>
   <button data-i18n-aria="full.enter" id="full" data-no-hand aria-label="Schermo intero"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button id="clipBtn" aria-pressed="false" aria-label="Registra un video" data-i18n-aria="clip.start"><i></i><span data-i18n="clip.video">Video</span></button>
   <button id="menuBtn" aria-expanded="false" aria-controls="menu">Menu</button>
+</div>
+<div id="clip" hidden>
+  <video id="clipVideo" playsinline controls></video>
+  <p data-i18n="clip.private">Il video è solo sul tuo dispositivo. Se non lo salvi o condividi, si perde.</p>
+  <div class="go"><button data-i18n="clip.share" class="main" id="clipShare" data-no-hand>Condividi</button><button data-i18n="clip.save" id="clipSave" data-no-hand>Salva</button><button data-i18n="clip.close" id="clipClose">Chiudi</button></div>
 </div>
 <canvas id="over" aria-hidden="true"></canvas>
 

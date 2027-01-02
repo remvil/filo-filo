@@ -33,6 +33,7 @@ export class Audio {
     this.master.connect(box.dry).connect(limiter);
     this.master.connect(box.f1).connect(box.f2).connect(box.low).connect(box.low2).connect(box.wet).connect(limiter);
     limiter.connect(ctx.destination);
+    this.out = limiter;
     // Drums skip the talk box and the echo: the beat stays put whatever the face does.
     this.drums = new GainNode(ctx, { gain: 0.8 });
     this.drums.connect(limiter);
@@ -71,6 +72,14 @@ export class Audio {
     this.meter.getFloatTimeDomainData(this.meterData);
     return this.meterData[31];
   }
+
+  // A copy of what is heard, as a stream: the sound of a recorded video.
+  tap() {
+    const to = this.ctx.createMediaStreamDestination();
+    this.out.connect(to);
+    return to;
+  }
+  untap(to) { this.out.disconnect(to); }
 
   setMuted(m) {
     this.muted = m;

@@ -54,6 +54,14 @@ const it = {
   'full.leave': 'Esci dallo schermo intero',
   'homeTip': 'Su iPhone lo schermo intero si ottiene così: tocca Condividi, poi «Aggiungi alla schermata Home», e apri Filo da lì.',
 
+  'clip.video': 'Video',
+  'clip.start': 'Registra un video',
+  'clip.stop': 'Ferma la registrazione',
+  'clip.private': 'Il video è solo sul tuo dispositivo. Se non lo salvi o condividi, si perde.',
+  'clip.share': 'Condividi',
+  'clip.save': 'Salva',
+  'clip.close': 'Chiudi',
+
   'menu.open': 'Menu',
   'menu.close': 'Chiudi',
   'menu.examples': 'Esempi',
@@ -244,6 +252,14 @@ const en = {
   'full.enter': 'Full screen',
   'full.leave': 'Leave full screen',
   'homeTip': 'On iPhone, this is how to get full screen: tap Share, then “Add to Home Screen”, and open Filo from there.',
+
+  'clip.video': 'Video',
+  'clip.start': 'Record a video',
+  'clip.stop': 'Stop recording',
+  'clip.private': 'The video is only on your device. If you do not save or share it, it is lost.',
+  'clip.share': 'Share',
+  'clip.save': 'Save',
+  'clip.close': 'Close',
 
   'menu.open': 'Menu',
   'menu.close': 'Close',

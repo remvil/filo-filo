@@ -22,7 +22,7 @@ export function setupUsage(scene, tracker, { mix, tempo, cameraOn }) {
   const chosen = () => scene.strings.length > 0 || scene.mode !== 'build' || null;   // not the settings it opens with
   stats.follow('mode', () => scene.mode);
   const panel = () => !!document.body.dataset.panel;
-  stats.during('seconds', () => (panel() ? 'menu' : scene.mode));
+  stats.during('seconds', () => (document.body.dataset.panel === 'clip' ? null : panel() ? 'menu' : scene.mode));
   stats.during('hands', () => (cameraOn() ? tracker.tracks.length : null));
   stats.during('people', () => (cameraOn() && tracker.faces.length ? (tracker.duo ? 'two' : 'one') : null));
   stats.follow('scale', () => (chosen() ? scene.scale.id : null));
