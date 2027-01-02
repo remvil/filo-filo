@@ -12,6 +12,7 @@ import { setupRecord } from './record.js';
 import { setupLooper } from './looper.js';
 import { createSaves } from './save.js';
 import { setupSave } from './save-ui.js';
+import { setupRoom } from './room-ui.js';
 import { MouthGate, NodTempo } from './body.js';
 import { t, lang, setLang, translatePage } from './i18n.js';
 
@@ -127,6 +128,11 @@ const share = setupShare(scene, {
   onPaste() { history.replaceState({ playing: ++depth }, ''); },   // the link added a step of its own
 });
 const saved = setupSave(saves, { waiting: () => share.waiting, onBack() { store(); if (saves.swap(scene)) showScene(); saved.paint(); } });
+const room = setupRoom(scene, {
+  audio: () => audio,
+  start() { ensureAudio(); if (!playing) show(true); },
+  retuned: () => menu.paint(),
+});
 const openedAt = performance.now();
 const clip = setupRecord({ video, layers: [canvas, $('over')], sound: () => audio, beforeOpen: () => menu.close() });
 const loop = setupLooper({ audio: () => audio, bpm: () => scene.bpm,
@@ -173,7 +179,7 @@ $('goCam').onclick = async () => {
 };
 
 function leave() {
-  clip.stop();
+  clip.stop(); room.stop();
   loop.pause();
   tracker.stop(); cameraOn = false; setMouth(false); setHead(false); setNods(false); audio?.speak(null);
   store(); live = false; newsUntil = 0;
@@ -328,6 +334,7 @@ function relabel() {
   share.relabel();
   clip.relabel();
   loop.relabel();
+  room.relabel();
   saved.relabel();
   stats.repaint?.();
 }
@@ -394,7 +401,7 @@ function frame() {
     const free = handUI.update(hands.map(({ id, x, y, down, turn, spread, tip }) => ({ id, x, y, down, turn, spread, tip })), id => scene.busy(id), now);
     loop.frame();
     // The phrase is sound: its tempo cannot follow, so the stage keeps to it.
-    if (loop.looper.bpm && scene.bpm !== loop.looper.bpm) {
+    if (loop.looper.bpm && audio.origin === null && scene.bpm !== loop.looper.bpm) {
       scene.bpm = loop.looper.bpm; audio.restart(); menu.paint();
       news = 'loop.tempo'; newsUntil = now + 4000;
     }
@@ -402,10 +409,11 @@ function frame() {
     scene.update([...free, { id: 'mouse', x: mouse.x, y: mouse.y, down: mouse.down, turn: mouse.turn, tip: mouse.over ? { x: mouse.x, y: mouse.y } : null }, ...fingers.values()], now);
     for (const [id, f] of fingers) if (!f.down) fingers.delete(id);
     audio.sync(scene, headOn ? tracker.head : undefined);
-    for (const p of scene.plucked.splice(0)) audio.pluck(p);
+    for (const p of scene.plucked.splice(0)) { audio.pluck(p); room.pluck(p); }
+    room.frame(now);
     mix = mouthGate.next(mouthOn ? tracker.mouth : null, now, dt);
     audio.speak(tracker.mouth, mix);
-    const bpm = nods && !clip.open && !loop.looper.bpm && tracker.pose && nods.next(tracker.pose.nod, now);
+    const bpm = nods && !clip.open && !(loop.looper.bpm && audio.origin === null) && tracker.pose && nods.next(tracker.pose.nod, now);
     if (bpm && bpm !== scene.bpm) { scene.bpm = bpm; nodded = true; menu.paint(); }
     paintStage(now);
     paintTransport();

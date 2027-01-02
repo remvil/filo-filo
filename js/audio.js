@@ -4,6 +4,7 @@
 import { WAVES, noteToHz } from './waves.js';
 import { TICKS } from './modules.js';
 import { SOUNDS } from './sounds.js';
+import { gridAt } from './room.js';
 
 const TRIM = [1, 1, 0.5, 0.42];   // similar loudness for every waveform
 const OPEN = 18000, SHUT = 12;    // filter positions when no filter is linked
@@ -17,6 +18,9 @@ export class Audio {
     this.voices = new Map();
     this.last = new Map();        // AudioParam -> last value sent
     this.muted = false;
+    this.origin = null;           // in a room: the audio time of tick 0, the same beat for everyone
+    this.click = false;           // a tick on every beat, to hear whether two devices are together
+    this.others = new Map();      // the voices of the other players
     this.clock = { tick: 0, next: 0, on: false, index: 0, cells: [] };
     this.pulse = { ids: [], ticks: 6, gate: 0.3 };
     this.env = null;              // { attack, decay } when an envelope is on stage
@@ -312,6 +316,39 @@ export class Audio {
     this.set(box.f2.frequency, 750 * 3.2 ** wide, 0.02);
   }
 
+  // ---- the other players of a room: plain voices, [id, note, level, wave, wrist filter]
+  remote(player, voices) {
+    const now = this.ctx.currentTime, seen = new Set();
+    for (const [id, note, level, morph, tone] of voices) {
+      const key = `${player}:${id}`;
+      seen.add(key);
+      let v = this.others.get(key);
+      if (!v) {
+        const low = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: OPEN }), amp = new GainNode(this.ctx, { gain: 0 });
+        const oscs = WAVES.map(w => {
+          const osc = new OscillatorNode(this.ctx, { type: w.id, frequency: noteToHz(note) }), gain = new GainNode(this.ctx, { gain: 0 });
+          osc.connect(gain).connect(low); osc.start();
+          return { osc, gain };
+        });
+        low.connect(amp).connect(this.strings);
+        this.others.set(key, v = { low, amp, oscs });
+      }
+      v.amp.gain.setTargetAtTime(level * 0.8, now, 0.03);
+      v.low.frequency.setTargetAtTime(WAH_LOW * (OPEN / WAH_LOW) ** tone, now, 0.02);
+      v.oscs.forEach(({ osc, gain }, i) => {
+        osc.frequency.setTargetAtTime(noteToHz(note), now, 0.01);
+        gain.gain.setTargetAtTime(Math.max(0, 1 - Math.abs(morph - i)) * TRIM[i], now, 0.02);
+      });
+    }
+    for (const [key, v] of this.others) {
+      if (!key.startsWith(`${player}:`) || seen.has(key)) continue;
+      this.others.delete(key);
+      v.amp.gain.setTargetAtTime(0, now, 0.05);
+      v.oscs.forEach(({ osc }) => osc.stop(now + 0.5));
+      setTimeout(() => v.amp.disconnect(), 800);
+    }
+  }
+
   // ---- harp
 
   pluck({ note, force, bright, delay }) {
@@ -419,14 +456,18 @@ export class Audio {
 
   schedule() {
     const { clock: c, ctx, scene } = this, now = ctx.currentTime;
-    if (!scene?.running || ctx.state !== 'running' || !(scene.strings.length || scene.leads.length || this.kit)) { this.restart(); return; }
-    const length = 60 / scene.bpm / TICKS;
-    if (this.anchor !== null && c.next < now - 0.2) c.on = false;   // fell behind: find the phrase again
+    if (!scene?.running || ctx.state !== 'running' || !(scene.strings.length || scene.leads.length || this.kit || this.click)) { this.restart(); return; }
+    const length = 60 / scene.bpm / TICKS, shared = this.origin !== null;
+    // The shared beat moved, or the tempo changed: get back on it.
+    if (shared && c.on && Math.abs(c.next - this.origin - c.tick * length) > 0.005) this.restart();
+    const anchor = shared ? null : this.anchor;             // in a room everyone's beat wins over a phrase
+    if (anchor !== null && c.next < now - 0.2) c.on = false;   // fell behind: find the phrase again
     if (!c.on) {
-      Object.assign(c, { on: true, tick: 0, index: 0, next: now + 0.05, cells: [] });
-      if (this.anchor !== null) {                           // start in step with the phrase
-        const n = Math.ceil((c.next - this.anchor) / length), whole = TICKS * 4 * scene.bars * 4;
-        c.next = this.anchor + n * length;
+      Object.assign(c, { on: true, tick: 0, index: 0, next: now + 0.05, cells: [] }, shared ? gridAt(now, this.origin, length) : {});
+      if (shared && scene.advance) c.cells.push({ time: c.next, cell: Math.floor(c.tick / (TICKS * 4 * scene.bars)) % 4 });
+      if (anchor !== null) {                                // start in step with the phrase
+        const n = Math.ceil((c.next - anchor) / length), whole = TICKS * 4 * scene.bars * 4;
+        c.next = anchor + n * length;
         c.tick = ((n % whole) + whole) % whole;
       }
     }
@@ -435,8 +476,9 @@ export class Audio {
       const span = TICKS * 4 * scene.bars;
       if (c.tick && c.tick % span === 0) {
         c.index = 0;                                       // every chord starts from its first string
-        if (scene.advance) c.cells.push({ time: c.next, cell: (scene.cell + 1) % 4 });
+        if (scene.advance) c.cells.push({ time: c.next, cell: (shared ? c.tick / span : scene.cell + 1) % 4 });
       }
+      if (this.click && c.tick % TICKS === 0) this.thump(c.next, { from: c.tick % (TICKS * 4) ? 1000 : 1500, to: 900, level: 0.25, decay: 0.02 });
       if (this.kit && c.tick % 3 === 0) this.drum(c.tick / 3 % 16, c.next);
       const { ids, ticks, gate } = this.pulse;
       if (ids.length && c.tick % ticks === 0) this.strike(ids[c.index++ % ids.length], c.next, ticks * length * gate);

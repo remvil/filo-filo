@@ -1,0 +1,10 @@
+// Deploys the rooms server together with a copy of the app, so that a branch can be tried online.
+{
+  "name": "filo-filo-rooms",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "assets": { "directory": "..", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

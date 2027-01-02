@@ -15,7 +15,7 @@ const STATS_URL = 'https://app-stats.remvil-apps.workers.dev/session';   // empt
 const NOTES = ['do', 'do-diesis', 're', 're-diesis', 'mi', 'fa', 'fa-diesis', 'sol', 'sol-diesis', 'la', 'la-diesis', 'si'];
 
 export function setupUsage(scene, tracker, { mix, tempo, cameraOn }) {
-  const stats = createStats({ app: 'filo-filo', version: VERSION, url: STATS_URL });
+  const stats = createStats({ app: 'filo-filo', version: VERSION, url: location.hostname.startsWith('filo-filo-rooms.') ? '' : STATS_URL });
   const $ = id => document.getElementById(id);
   const gesture = (name, test) => stats.watch(`gesture:${name}`, test);
 

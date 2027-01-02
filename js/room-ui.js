@@ -1,0 +1,149 @@
+// The panel of a room: join, who is there, the delay, a click to compare by ear.
+import { SEND_MS, roomIn, newCode, voicesOf, bestOffset, sample, median } from './room.js';
+import { SCALES } from './scales.js';
+import { t } from './i18n.js';
+
+// Where the rooms server is. The test copy of the app is served by the server itself.
+const SERVER = location.hostname === 'remvil.github.io' ? 'wss://filo-filo-rooms.remvil-apps.workers.dev' : location.origin.replace(/^http/, 'ws');
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export function setupRoom(scene, { audio, start, retuned }) {
+  let code = roomIn(location.hash), socket = null, me = 0, host = 0, t0 = 0, offset = 0, note = '';
+  let sent = '', sentAt = 0, tuned = '', echoAt = 0, pingAt = 0, originAt = 0, click = false;
+  const players = new Map(), samples = [];           // id -> { name, delays }
+  let closed = false;                                // folded away, to leave the stage free
+
+  const make = (tag, props = {}, ...inside) => {
+    const el = Object.assign(document.createElement(tag), props);
+    el.append(...inside);
+    return el;
+  };
+  const title = make('button', { type: 'button' }), name = make('input', { maxLength: 16, autocomplete: 'nickname' });
+  const go = make('button', { type: 'button' }), link = make('button', { type: 'button' }), beat = make('button', { type: 'button' }), out = make('button', { type: 'button' });
+  const list = make('ul'), info = make('p', { role: 'status' });
+  const box = make('section', { id: 'room' }, title, name, go, list, info, link, beat, out);
+  document.head.append(make('style', { textContent: '#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
+  document.body.append(box);
+  try { name.value = localStorage.getItem('filo-nickname') || ''; } catch { /* no storage */ }
+
+  function paint() {
+    const inside = !!socket && !!me;
+    const worst = Math.max(...[...players.values()].map(p => median(p.delays) ?? -1), -1);
+    title.textContent = `${closed ? '▸' : '▾'} ${t('room.title')}${closed && worst >= 0 ? ` · ${Math.round(worst)} ms` : ''}`;
+    title.setAttribute('aria-expanded', !closed);
+    box.classList.toggle('closed', closed);
+    name.placeholder = t('room.nickname'); name.hidden = inside;
+    go.textContent = t(code ? 'room.join' : 'room.create'); go.hidden = inside;
+    link.textContent = t('room.copy'); link.hidden = beat.hidden = out.hidden = list.hidden = !inside;
+    beat.textContent = t(click ? 'room.clickOff' : 'room.clickOn');
+    out.textContent = t('room.leave');
+    const rows = !inside ? [] : [
+      make('li', { textContent: `${name.value} (${t('room.you')})${me === host ? ' @' : ''}` }),
+      ...[...players].map(([id, p]) => {
+        const ms = median(p.delays);
+        return make('li', { textContent: `${p.name}${id === host ? ' @' : ''}: ${ms === null ? '…' : `${Math.round(ms)} ms`}` });
+      }),
+    ];
+    list.replaceChildren(...rows);
+    info.textContent = note ? t(note) : inside && !players.size ? t('room.alone') : inside ? t('room.delay') : '';
+  }
+
+  const send = data => { if (socket?.readyState === 1) socket.send(JSON.stringify(data)); };
+  const ping = () => send({ t: 'ping', c: performance.now() });
+
+  function leave(why = '') {
+    const s = socket; socket = null; me = 0; s?.close();
+    for (const id of players.keys()) audio()?.remote(id, []);
+    players.clear(); samples.length = 0; sent = tuned = ''; click = false;
+    if (audio()) { audio().origin = null; audio().click = false; audio().restart(); }
+    note = why; paint();
+  }
+
+  function receive(m) {
+    const p = players.get(m.from);
+    if (m.t === 'welcome') {
+      ({ id: me, host, t0 } = m);
+      offset = m.now - performance.now();
+      for (const peer of m.peers) players.set(peer.id, { name: peer.name, delays: [] });
+      audio().restart();
+      for (let i = 0; i < 5; i++) setTimeout(ping, i * 200);
+    } else if (m.t === 'full') return leave('room.full');
+    else if (m.t === 'join') { players.set(m.id, { name: m.name, delays: [] }); tuned = sent = ''; }
+    else if (m.t === 'leave') { audio()?.remote(m.id, []); players.delete(m.id); host = m.host; tuned = ''; }
+    else if (m.t === 'pong') {
+      samples.push(sample(m.c, performance.now(), m.now));
+      if (samples.length > 20) samples.shift();
+      offset = bestOffset(samples);
+      return;
+    } else if (!p) return;
+    else if (m.t === 'state' && Array.isArray(m.v)) {
+      const voices = m.v.slice(0, 16).filter(v => Array.isArray(v) && v.length === 5 && v.every(Number.isFinite));
+      // Never trust what arrives: keep pitch and volume within what a string can do.
+      return audio().remote(m.from, voices.map(([id, n, level, morph, tone]) => [id, clamp(n, 0, 127), clamp(level, 0, 0.5), clamp(morph, 0, 3), clamp(tone, 0, 1)]));
+    }
+    else if (m.t === 'pluck') {
+      const [pitch, force, bright] = Array.isArray(m.p) ? m.p : [];
+      if ([pitch, force, bright].every(Number.isFinite)) audio().pluck({ note: clamp(pitch, 0, 127), force: clamp(force, 0, 1), bright: clamp(bright, 0, 1), delay: 0 });
+      return;
+    } else if (m.t === 'tune' && m.from === host) {
+      const scale = SCALES.find(s => s.id === m.scale);
+      if (!scale || !Number.isInteger(m.root) || !(m.bpm >= 50 && m.bpm <= 180) || ![1, 2, 4].includes(m.bars)) return;
+      scene.tune({ scale, root: m.root });
+      Object.assign(scene, { bpm: m.bpm, bars: m.bars });
+      return retuned();
+    } else if (m.t === 'echo') return send({ t: 'echoed', to: m.from, c: m.c });
+    else if (m.t === 'echoed') {
+      p.delays.push((performance.now() - m.c) / 2);
+      if (p.delays.length > 9) p.delays.shift();
+    }
+    paint();
+  }
+
+  go.onclick = () => {
+    if (!name.value.trim()) return name.focus();
+    try { localStorage.setItem('filo-nickname', name.value.trim()); } catch { /* not remembered */ }
+    if (!code) { code = newCode(); history.replaceState(history.state, '', `#room=${code}`); }
+    start();                                         // the click also lets the sound begin
+    note = 'room.joining';
+    const s = socket = new WebSocket(`${SERVER}/rooms/${code}?name=${encodeURIComponent(name.value.trim())}`);
+    s.onmessage = e => { if (s !== socket) return; note = ''; try { receive(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+    s.onclose = () => { if (s === socket) leave('room.lost'); };
+    paint();
+  };
+  link.onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); link.textContent = t('room.copied'); } catch { prompt(t('room.copy'), location.href); }
+  };
+  title.onclick = () => { closed = !closed; paint(); };
+  beat.onclick = () => { click = !click; audio().click = click; paint(); };
+  out.onclick = () => leave();
+  paint();
+
+  return {
+    relabel: paint,
+    // Called every frame while playing.
+    frame(now) {
+      if (!me || !socket) return;
+      const engine = audio();
+      if (now - pingAt > 5000) { pingAt = now; ping(); }
+      if (now - echoAt > 2000) { echoAt = now; for (const id of players.keys()) send({ t: 'echo', to: id, c: performance.now() }); }
+      // Where the shared beat falls on this device's audio clock.
+      if (now - originAt > 1000 && engine.ctx.state === 'running') {
+        originAt = now;
+        const origin = engine.ctx.currentTime + (t0 - offset - performance.now()) / 1000 - (engine.ctx.outputLatency || 0);
+        if (engine.origin === null || Math.abs(engine.origin - origin) > 0.015) engine.origin = origin;
+      }
+      if (me === host) {
+        const tune = { t: 'tune', scale: scene.scale.id, root: scene.root, bpm: scene.bpm, bars: scene.bars };
+        if (JSON.stringify(tune) !== tuned && players.size) { tuned = JSON.stringify(tune); send(tune); }
+      }
+      if (now - sentAt >= SEND_MS && players.size) {
+        const v = voicesOf(scene), text = JSON.stringify(v);
+        if (text !== sent) { sent = text; sentAt = now; send({ t: 'state', v }); }
+      }
+    },
+    pluck(p) { if (players.size) send({ t: 'pluck', p: [p.note, p.force, p.bright] }); },
+    // The stage was left: so is the room.
+    stop() { if (socket) leave(); },
+  };
+}

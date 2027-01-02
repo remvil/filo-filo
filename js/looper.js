@@ -99,7 +99,10 @@ export function setupLooper({ audio, bpm, onPlaying, onChange }) {
   return {
     looper,
     frame() {
-      const box = main.closest('#looper'), none = !audio()?.canLoop;
+      // In a room the tempo is everyone's: a phrase, which cannot follow it, stays out.
+      const engine = audio(), shared = !!engine && engine.origin !== null;
+      if (shared) looper.pause();
+      const box = main.closest('#looper'), none = !engine?.canLoop || shared;
       if (box.hidden !== none) { box.hidden = none; onChange(); }   // the recorder loads after the stage opens
       looper.tick(); paint();
     },

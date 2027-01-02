@@ -1,0 +1,13 @@
+# What the rooms server must not publish as files of the site (see server/wrangler.jsonc).
+.git
+.github
+.claude
+.wrangler
+node_modules
+server
+test
+docs
+CLAUDE.md
+package.json
+.assetsignore
+.gitignore
