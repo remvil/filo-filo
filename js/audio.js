@@ -1,8 +1,9 @@
 // Sound engine. Per string: four oscillators cross-faded by "morph" -> high-pass -> low-pass (24 dB)
 // -> band-pass or straight -> level -> gate. Modules set the values of the strings they reach;
-// echo is a shared bus. One clock drives pulses, envelopes, waves and the round of chords.
+// echo is a shared bus. Other sounds (sounds.js) add to the oscillators. One clock drives pulses, envelopes, waves and the round of chords.
 import { WAVES, noteToHz } from './waves.js';
 import { TICKS } from './modules.js';
+import { SOUNDS } from './sounds.js';
 
 const TRIM = [1, 1, 0.5, 0.42];   // similar loudness for every waveform
 const OPEN = 18000, SHUT = 12;    // filter positions when no filter is linked
@@ -95,8 +96,8 @@ export class Audio {
     param.setTargetAtTime(value, this.ctx.currentTime, time);
   }
 
-  start(s) {
-    const { ctx } = this, now = ctx.currentTime;
+  start(s, sound) {
+    const { ctx } = this, now = ctx.currentTime, def = SOUNDS[sound];
     const high = new BiquadFilterNode(ctx, { type: 'highpass', frequency: SHUT, Q: 0 });
     const low = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: OPEN, Q: 0 });
     const low2 = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: OPEN, Q: 0 });
@@ -119,12 +120,29 @@ export class Audio {
     amp.connect(gate).connect(this.strings);
     gate.connect(send).connect(this.echoIn);
     sweep.start(now);
+    let body = null, snap = null;
+    if (def.body) {
+      body = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: def.body.mult * noteToHz(s.note), Q: def.body.q });
+      snap = new ConstantSourceNode(ctx, { offset: 0 });
+      snap.connect(body.detune);
+      snap.start(now);
+      body.connect(high);
+    }
+    const extra = (def.extra || []).map(part => {
+      const osc = new OscillatorNode(ctx, { frequency: part.ratio * noteToHz(s.note) });
+      const gain = new GainNode(ctx, { gain: part.level });
+      wobble.connect(osc.detune);
+      this.bend.connect(osc.detune);
+      osc.connect(gain).connect(high);
+      osc.start(now + 0.01);
+      return { osc, gain, part };
+    });
     const oscs = WAVES.map(w => {
       const osc = new OscillatorNode(ctx, { type: w.id, frequency: noteToHz(s.note) });
       const gain = new GainNode(ctx, { gain: 0 });
       wobble.connect(osc.detune);
       this.bend.connect(osc.detune);
-      osc.connect(gain).connect(high);
+      osc.connect(gain).connect(body || high);
       osc.start(now + 0.01);
       return { osc, gain };
     });
@@ -133,7 +151,7 @@ export class Audio {
     wobble.connect(shine.osc.detune); this.bend.connect(shine.osc.detune);
     shine.osc.connect(shine.gain).connect(amp);
     shine.osc.start(now + 0.01);
-    const v = { high, low, low2, band, wah, wah2, dry, wet, amp, gate, send, wobble, sway, sweep, oscs, shine, struck: false, hits: [] };
+    const v = { high, low, low2, band, wah, wah2, dry, wet, amp, gate, send, wobble, sway, sweep, oscs, shine, sound, body, snap, extra, struck: false, hits: [] };
     this.voices.set(s.id, v);
     return v;
   }
@@ -145,12 +163,13 @@ export class Audio {
     v.amp.gain.setTargetAtTime(0, now, 0.05);
     v.oscs.forEach(({ osc }) => osc.stop(now + 0.5));
     v.sweep.stop(now + 0.5); v.shine.osc.stop(now + 0.5);
+    v.snap?.stop(now + 0.5); v.extra.forEach(({ osc }) => osc.stop(now + 0.5));
     setTimeout(() => {
       this.vibrato.disconnect(v.wobble); this.wave.disconnect(v.sway);
       v.gate.disconnect(); v.send.disconnect();
       const gains = [v.dry, v.wet, v.amp, v.send, v.wobble, v.sway, v.shine.gain, ...v.oscs.map(o => o.gain)].map(n => n.gain);
-      const filters = [v.high, v.low, v.low2, v.band, v.wah, v.wah2].flatMap(f => [f.frequency, f.Q]);
-      for (const p of [...gains, ...filters, v.shine.osc.frequency, ...v.oscs.map(o => o.osc.frequency)]) this.last.delete(p);
+      const filters = [v.high, v.low, v.low2, v.band, v.wah, v.wah2, ...(v.body ? [v.body] : [])].flatMap(f => [f.frequency, f.Q]);
+      for (const p of [...gains, ...filters, v.shine.osc.frequency, ...[...v.oscs, ...v.extra].map(o => o.osc.frequency)]) this.last.delete(p);
     }, 800);
   }
 
@@ -161,7 +180,7 @@ export class Audio {
     this.turnRound(scene);
     const all = [...scene.strings, ...scene.leads], seen = new Set();
     const share = 0.5 / Math.sqrt(Math.max(1, scene.strings.length)), beat = 60 / scene.bpm;
-    const value = {};
+    const sound = scene.sound, def = SOUNDS[sound], value = {};
     for (const m of scene.modules) value[m.id] = m.values(m.a, m.b);
     this.set(this.vibrato.frequency, value.vibrato.rate, 0.03);
     this.set(this.wave.frequency, TICKS / value.wave.ticks / beat, 0.03);
@@ -176,10 +195,14 @@ export class Audio {
     const inPulse = [];
     for (const s of all) {
       seen.add(s.id);
-      const v = this.voices.get(s.id) || this.start(s), on = new Set(scene.linksOf(s).map(m => m.id));
+      let v = this.voices.get(s.id);
+      if (v && v.sound !== sound) { this.stop(s.id, v); v = null; }
+      v ||= this.start(s, sound);
+      const on = new Set(scene.linksOf(s).map(m => m.id));
       const level = s.lead ? (s.by ? 0.42 : 0) : scene.closing(s) ? 0 : scene.level(s) * share;
-      const struck = scene.running && (on.has('pulse') || on.has('envelope'));
-      this.set(v.amp.gain, level * (struck ? 2.1 : 0.8), s.lead ? (s.by ? 0.015 : 0.16) : 0.04);
+      // A theremin voice lives as long as the pinch, so it never rings and dies.
+      const struck = scene.running && (on.has('pulse') || on.has('envelope') || !!def.ring && !s.lead);
+      this.set(v.amp.gain, level * (struck ? 2.1 : 0.8) * def.gain, s.lead ? (s.by ? 0.015 : 0.16) : 0.04);
       // A wave with no filter to move brings its own.
       const alone = on.has('wave') && !on.has('lowpass') && !on.has('highpass') && !on.has('bandpass');
       const cut = on.has('lowpass') ? value.lowpass.cutoff : alone ? 900 : OPEN;
@@ -201,13 +224,19 @@ export class Audio {
         this.set(osc.frequency, noteToHz(s.note), 0.01);
         this.set(gain.gain, Math.max(0, 1 - Math.abs(s.morph - i)) * TRIM[i], 0.02);
       });
+      for (const { osc, part } of v.extra) this.set(osc.frequency, part.ratio * noteToHz(s.note), 0.01);
+      if (v.body) this.set(v.body.frequency, Math.min(16000, def.body.mult * noteToHz(s.note)), 0.01);
       this.set(v.shine.osc.frequency, 2 * noteToHz(s.note), 0.01);
       this.set(v.shine.gain.gain, 0.45 * shine, 0.04);
       v.pulsed = on.has('pulse'); v.shaped = on.has('envelope');
       if (struck !== v.struck) {
         v.struck = struck; v.hits = [];
         const now = this.ctx.currentTime;
-        for (const [p, rest] of [[v.gate.gain, struck ? 0 : 1], [v.sweep.offset, 0]]) { p.cancelScheduledValues(now); p.setTargetAtTime(rest, now, 0.02); }
+        const rests = [[v.gate.gain, struck ? 0 : 1], [v.sweep.offset, 0]];
+        if (v.snap) rests.push([v.snap.offset, 0]);
+        // Partials that die away on their own are quieter when the note is simply held.
+        for (const { gain, part } of v.extra) if (part.decay) rests.push([gain.gain, struck ? 0 : 0.4 * part.level]);
+        for (const [p, rest] of rests) { p.cancelScheduledValues(now); p.setTargetAtTime(rest, now, 0.02); }
       }
       if (v.pulsed && !s.lead) inPulse.push(s);
     }
@@ -233,6 +262,8 @@ export class Audio {
   pluck({ note, force, bright, delay }) {
     if (this.plucks > 28) return;
     const { ctx } = this, t = ctx.currentTime + delay, f = noteToHz(note), long = 0.5 + 0.5 * (81 - note) / 24;
+    const sound = this.scene?.sound;
+    if (sound === 'bell' || sound === 'bass') return this.chime(SOUNDS[sound], { f, t, force, bright, long });
     const out = new GainNode(ctx, { gain: 0 }), tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 600 + 7000 * bright ** 2, Q: 2 });
     const air = new GainNode(ctx, { gain: 0.35 });
     const oscs = [['triangle', 0, 1], ['sawtooth', 5, 0.4]].map(([type, detune, gain]) => {
@@ -247,6 +278,27 @@ export class Audio {
     tone.frequency.setTargetAtTime(f * 1.2, t, long * 0.4);
     out.gain.setTargetAtTime(0.34 * force, t, 0.003);
     out.gain.setTargetAtTime(0, t + 0.02, long);
+    this.plucks++;
+    oscs[0].onended = () => { this.plucks--; out.disconnect(); air.disconnect(); oscs.forEach(o => this.bend.disconnect(o.detune)); };
+  }
+
+  // A harp beam in the sound of the scene, for the sounds that are more than a plucked string.
+  chime(def, { f, t, force, bright, long }) {
+    const { ctx } = this, out = new GainNode(ctx, { gain: 0 }), air = new GainNode(ctx, { gain: 0.35 }), ring = long * (def.ring?.decay || 0.5);
+    const into = def.body ? new BiquadFilterNode(ctx, { type: 'lowpass', frequency: f * def.body.mult * (1 + 3 * bright), Q: def.body.q }) : out;
+    if (def.body) { into.connect(out); into.frequency.setTargetAtTime(f * def.body.mult, t, def.body.fall * 2); }
+    const oscs = [{ ratio: 1, level: 1, type: def.body ? 'sawtooth' : 'sine' }, ...def.extra].map(({ ratio, level, decay, type = 'sine' }) => {
+      const osc = new OscillatorNode(ctx, { type, frequency: f * ratio }), gain = new GainNode(ctx, { gain: level });
+      if (decay) gain.gain.setTargetAtTime(0, t, decay * long);
+      this.bend.connect(osc.detune);
+      osc.connect(gain).connect(into);
+      osc.start(t); osc.stop(t + ring * 6);
+      return osc;
+    });
+    out.connect(this.strings);
+    out.connect(air).connect(this.echoIn);
+    out.gain.setTargetAtTime(0.3 * force * def.gain, t, 0.002);
+    out.gain.setTargetAtTime(0, t + 0.02, ring);
     this.plucks++;
     oscs[0].onended = () => { this.plucks--; out.disconnect(); air.disconnect(); oscs.forEach(o => this.bend.disconnect(o.detune)); };
   }
@@ -334,10 +386,19 @@ export class Audio {
   strike(id, time, length) {
     const v = this.voices.get(id);
     if (!v?.struck) return;
-    const { attack, decay } = v.shaped ? this.env : { attack: 0.004, decay: 0.09 };
-    const end = time + Math.max(length, v.shaped ? attack : 0);
+    const def = SOUNDS[v.sound], ring = !v.shaped && def.ring;        // an envelope disc has the last word
+    const { attack, decay } = v.shaped ? this.env : ring ? { attack: ring.attack, decay: 3 * ring.decay } : { attack: 0.004, decay: 0.09 };
+    const end = time + (ring ? 2 * attack : Math.max(length, v.shaped ? attack : 0));
     v.gate.gain.setTargetAtTime(1, time, attack / 3);
     v.gate.gain.setTargetAtTime(0, end, decay / 3);
+    if (v.snap) {
+      v.snap.offset.setTargetAtTime(def.body.snap, time, 0.001);
+      v.snap.offset.setTargetAtTime(0, time + 0.008, def.body.fall);
+    }
+    for (const { gain, part } of v.extra) if (part.decay) {
+      gain.gain.setTargetAtTime(part.level, time, 0.001);
+      gain.gain.setTargetAtTime(0, time + 0.004, part.decay);
+    }
     if (v.shaped) {
       v.sweep.offset.setTargetAtTime(SWEEP, time, attack / 3);
       v.sweep.offset.setTargetAtTime(0, time + attack, decay / 4);

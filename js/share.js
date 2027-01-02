@@ -3,6 +3,7 @@
 import { MAX_STRINGS, CELLS, TURN } from './scene.js';
 import { SCALES, MAGNETS } from './scales.js';
 import { MODULES } from './modules.js';
+import { SOUNDS } from './sounds.js';
 
 export const SCENE_VERSION = 1;        // change it when the format below changes
 const PARAM = 'scene';                 // in the fragment of the address, which is never sent to a server
@@ -14,7 +15,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // A window that changed size can leave something just outside: kept inside what isScene accepts.
 const within = (v, lo, hi) => round(clamp(v, lo, hi));
 
-// { v, k: [scale, root, magnet, octave, bpm, bars, mode, chord, round on],
+// { v, k: [scale, root, magnet, octave, bpm, bars, mode, chord, round on, sound unless "synth"],
 //   s: strings [4 notes, x, half length, angle, wave, wah, resonance, first module or -1],
 //   m: modules out of the tray [id, x, y, a, b], w: wires between them [from, to] }
 // x is a share of the stage right of the tray, y of the playing height from its middle.
@@ -29,7 +30,7 @@ export function snapshot(scene) {
   });
   return {
     v: SCENE_VERSION,
-    k: [scene.scale.id, scene.root, scene.magnet.id, scene.octave, scene.bpm, scene.bars, scene.mode, scene.cell, scene.advance ? 1 : 0],
+    k: [scene.scale.id, scene.root, scene.magnet.id, scene.octave, scene.bpm, scene.bars, scene.mode, scene.cell, scene.advance ? 1 : 0, ...(scene.sound === 'synth' ? [] : [scene.sound])],
     s: strings,
     m: out.map(m => [m.id, within((m.x - scene.tray) / (scene.w - scene.tray), -0.5, 1.5), within((m.y - scene.middle) / (scene.bottom - scene.top), -2, 2), round(m.a), round(m.b)]),
     w: [...wires.values()],
@@ -41,7 +42,7 @@ export function isScene(d) {
   const num = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
   const int = (v, lo, hi) => Number.isInteger(v) && num(v, lo, hi);
   const rows = (list, max, size) => Array.isArray(list) && list.length <= max && list.every(r => Array.isArray(r) && r.length === size);
-  if (d?.v !== SCENE_VERSION || !rows([d.k], 1, 9) || !rows(d.s, MAX_STRINGS, 8) || !rows(d.m, MODULES.length, 5) || !rows(d.w, 64, 2)) return false;
+  if (d?.v !== SCENE_VERSION || !(Array.isArray(d.k) && (d.k.length === 9 || d.k.length === 10 && Object.hasOwn(SOUNDS, d.k[9]))) || !rows(d.s, MAX_STRINGS, 8) || !rows(d.m, MODULES.length, 5) || !rows(d.w, 64, 2)) return false;
   const [scale, root, magnet, octave, bpm, bars, mode, cell, advance] = d.k;
   const last = d.m.length - 1;
   return SCALES.some(s => s.id === scale) && int(root, 0, 11) && MAGNETS.some(m => m.id === magnet) && int(octave, -2, 2)
@@ -55,10 +56,10 @@ export function isScene(d) {
 
 // Put a scene on stage. What was there can be brought back with undoClear.
 export function restore(scene, d) {
-  const [scale, root, magnet, octave, bpm, bars, mode, cell, advance] = d.k;
+  const [scale, root, magnet, octave, bpm, bars, mode, cell, advance, sound = 'synth'] = d.k;
   scene.clear();
   scene.setMode(mode);
-  Object.assign(scene, { scale: SCALES.find(s => s.id === scale), root, magnet: MAGNETS.find(m => m.id === magnet), octave, bpm, bars, cell, advance: !!advance, running: true });
+  Object.assign(scene, { scale: SCALES.find(s => s.id === scale), root, magnet: MAGNETS.find(m => m.id === magnet), octave, sound, bpm, bars, cell, advance: !!advance, running: true });
   const across = x => scene.tray + x * (scene.w - scene.tray);
   const strings = d.s.map(([notes, x, half, angle, morph, twist, spread]) => {
     const s = scene.addString(clamp(across(x), 0, scene.w), scene.h / 2, clamp(half * scene.unit, scene.minHalf * 1.2, scene.maxHalf), angle + morph * TURN);

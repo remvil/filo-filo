@@ -96,3 +96,27 @@ test('turning the screen while holding does not put back old positions', () => {
   assert(s.half <= a.maxHalf);
   assert(s.loops.end.points[0].v[1] <= a.maxHalf);
 });
+
+test('the sound of the scene travels with it, and scenes from before still open', () => {
+  const a = stage(1280, 760), b = stage(1280, 760);
+  a.load(TEMPLATES[0]);
+  const plain = snapshot(a);
+  assert.equal(plain.k.length, 9);                    // a plain scene is written as before
+  for (const t of TEMPLATES.filter(t => t.sound)) {
+    a.load(t);
+    restore(b, decodeScene(encodeScene(snapshot(a))));
+    assert.equal(b.sound, t.sound, t.id);
+  }
+  restore(b, plain);
+  assert.equal(b.sound, 'synth');
+  for (const sound of ['nope', 'toString', 5]) assert(!isScene({ ...plain, k: [...plain.k, sound] }));
+});
+
+test('an empty stage goes back to the plain sound, and undo brings the other one back', () => {
+  const a = stage(1280, 760);
+  a.load(TEMPLATES.find(t => t.sound === 'bell'));
+  a.clear();
+  assert.equal(a.sound, 'synth');
+  a.undoClear();
+  assert.equal(a.sound, 'bell');
+});

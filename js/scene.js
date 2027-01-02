@@ -53,6 +53,7 @@ export class Scene {
     this.leads = [];             // theremin voices, alive while a hand pinches
     this.modules = MODULES.map((m, i) => ({ ...m, slot: i, docked: true, x: 0, y: 0 }));
     this.mode = 'build';         // or 'play' (theremin) or 'harp'
+    this.sound = 'synth';        // one of SOUNDS (sounds.js), for everything on stage
     this.made = { 'harp-notes': 0, strings: 0, grabs: 0 };   // running totals, for the statistics
     this.plucked = [];           // harp strings just touched, for the sound engine to collect
     this.fingers = new Map();    // pointer id -> where its fingertip was
@@ -542,10 +543,11 @@ export class Scene {
   // Empty the stage, keeping a copy so that a wrong pinch can be undone.
   clear() {
     if (this.strings.length) {
-      this.saved = { tuning: { scale: this.scale, root: this.root, octave: this.octave, bpm: this.bpm, bars: this.bars, mode: this.mode },
+      this.saved = { tuning: { scale: this.scale, root: this.root, octave: this.octave, bpm: this.bpm, bars: this.bars, mode: this.mode, sound: this.sound },
         strings: this.strings.map(s => ({ ...s, notes: [...s.notes] })), modules: this.modules.map(({ x, y, a, b, docked, loops }) => ({ x, y, a, b, docked, loops })) };
     }
     this.strings = []; this.leads = [];
+    this.sound = 'synth';
     this.holds.clear(); this.pending.clear(); this.draft = null;
     for (const m of this.modules) { m.docked = true; m.loops = null; }
   }
@@ -564,7 +566,7 @@ export class Scene {
   load(t) {
     this.clear();
     this.setMode(t.mode || 'build');
-    Object.assign(this, { scale: SCALES.find(s => s.id === t.scale), root: t.root, octave: t.octave, bpm: t.bpm, bars: t.bars, cell: 0, advance: true, running: true });
+    Object.assign(this, { scale: SCALES.find(s => s.id === t.scale), root: t.root, octave: t.octave, sound: t.sound || 'synth', bpm: t.bpm, bars: t.bars, cell: 0, advance: true, running: true });
     const tall = this.h > this.w * 1.3;       // a phone held upright
     t.voices.forEach(([notes, morph, half], i) => {
       const x = this.w * (t.voices.length > 1 ? (tall ? 0.33 : 0.35) + 0.29 * i / (t.voices.length - 1) : 0.45);

@@ -1,7 +1,7 @@
 // Ready-made patches. "voices": one row per string, with its note in each of the four chords,
 // then waveform (0 sine .. 3 square) and length. "chain": modules in order; the first one is the
 // hub near the strings, the others follow it to the right. Values are the arm's angle and length.
-// "drums" puts the drum module on stage, with its angle and length.
+// "drums" puts the drum module on stage, with its angle and length. "sound" is one of sounds.js.
 export const TEMPLATES = [
   { id: 'night',
     bpm: 100, bars: 1, scale: 'minor', root: 9, octave: 0,
@@ -39,6 +39,18 @@ export const TEMPLATES = [
     bpm: 72, bars: 2, scale: 'pentaMinor', root: 9, octave: 0, mode: 'play',
     voices: [[[57,57,60,57],1,.17], [[64,64,64,62],.5,.15], [[69,67,72,69],0,.15]],
     chain: [['lowpass',.4,.3], ['wave',.05,.4], ['vibrato',.6,.2], ['echo',.95,.55]] },
+  { id: 'pizzicato', sound: 'pluck',
+    bpm: 96, bars: 1, scale: 'major', root: 7, octave: 0,
+    voices: [[[62,64,64,62],1.6,.11], [[67,67,67,66],1.4,.1], [[71,71,72,69],1.4,.1], [[74,76,76,74],1.2,.1], [[79,79,79,81],1,.1]],
+    chain: [['pulse',.55,.4], ['echo',.7,.3]] },
+  { id: 'bells', sound: 'bell',
+    bpm: 76, bars: 1, scale: 'major', root: 0, octave: 0,
+    voices: [[[64,64,65,62],0,.12], [[67,69,69,67],0,.1], [[72,72,72,71],0,.1], [[76,76,77,74],0,.1]],
+    chain: [['pulse',.2,.5], ['echo',.7,.45]] },
+  { id: 'bass', sound: 'bass',
+    bpm: 104, bars: 1, scale: 'minor', root: 9, octave: -2,
+    voices: [[[45,41,43,40],2.3,.12], [[57,53,55,52],2.3,.1], [[52,48,50,47],2.3,.1], [[55,52,53,50],2.3,.1]],
+    chain: [['pulse',.55,.8], ['lowpass',.62,.2]], drums: [.1,.4] },
 ];
 // On an upright phone the chain goes round instead.
 export const TALL_SPOTS = [[.52,.48], [.76,.4], [.88,.52], [.76,.65], [.52,.72]];

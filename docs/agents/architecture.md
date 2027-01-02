@@ -14,6 +14,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/scales.js`, `js/waves.js` | scale e calamita; forme d'onda, note, Hz | no |
 | `js/modules.js` | elenco dei moduli (filtri, inviluppo, onda, vibrato, impulso, eco, batteria) e ritmi | no |
 | `js/templates.js` | esempi pronti e «sorpresa» | no |
+| `js/sounds.js` | i suoni (`synth`, `pluck`, `bell`, `bass`): solo dati; li applica `audio.js`, uno per tutta la scena (`scene.sound`), scelto dall'esempio | no |
 | `js/share.js` | la scena come dati: salvarla, ricaricarla, metterla in un link | no |
 | `js/share-ui.js` | pulsante «Condividi la scena» nel menu e scena che arriva da un link | DOM |
 | `js/save.js` | la scena tenuta sul dispositivo: `createSaves(storage)`, quella in scena e quella messa da parte | no |
@@ -42,7 +43,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 - **Nota:** numero MIDI, anche con decimali. `target` è la nota esatta, `note` quella che suona.
 - **Filo:** `x, y, half` (lunghezza = volume), `morph` (forma d'onda), `twist` (wah del polso), `notes[4]` (una per accordo del giro).
 - **Modulo:** `a` e `b` da 0 a 1 (giro e lunghezza del braccio); `values(a, b)` li traduce in valori sonori.
-- **Scena salvata (versione 1, `share.js`):** `snapshot(scene)` → dati `{v,k,s,m,w}`, `isScene(d)` li controlla, `restore(scene, d)` li rimette in scena. `x` è in parti del palco, `y` in parti dell'altezza suonabile; i collegamenti persi su schermi diversi vengono riavvicinati. I gesti ripetuti non si salvano. Se il formato cambia, cambia `SCENE_VERSION`. Il link è `#scene=…`: il frammento non arriva al server.
+- **Scena salvata (versione 1, `share.js`):** `snapshot(scene)` → dati `{v,k,s,m,w}`, `isScene(d)` li controlla, `restore(scene, d)` li rimette in scena. `x` è in parti del palco, `y` in parti dell'altezza suonabile; i collegamenti persi su schermi diversi vengono riavvicinati. I gesti ripetuti non si salvano. Il suono è un decimo valore di `k`, presente solo se non è `synth`: i link e le scene di prima restano validi. Se il formato cambia in altro modo, cambia `SCENE_VERSION`. Il link è `#scene=…`: il frammento non arriva al server.
 - **Scena salvata sul dispositivo:** `localStorage` `filo-scene` = `{ d, link }` (scritta ogni secondo, all'uscita e quando la pagina si nasconde) e `filo-scene-kept`. `link` è vero finché la scena è quella arrivata da un link e non è stata toccata: solo allora si può sovrascrivere senza metterla da parte. Cambiare dimensione alla finestra non conta come tocco (`untouched` + `received` in `main.js`). Se la memoria è piena e non si può mettere da parte, la scena del giocatore resta dov'è.
 - **Modi:** `scene.mode` è `build`, `play` (theremin) o `harp`.
 - **Tempo:** lo tiene l'orologio audio; `scene.beat` arriva da `audio.beat(scene)`.
