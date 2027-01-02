@@ -24,7 +24,8 @@ export function setupRoom(scene, { audio, start, retuned }) {
   const list = make('ul'), info = make('p', { role: 'status' });
   const box = make('section', { id: 'room' }, title, name, go, list, info, link, beat, out);
   document.head.append(make('style', { textContent: '#room{position:fixed;z-index:4;top:84px;right:8px;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:16px;background:#2a1410e8;color:#fff1d6;font-size:14px}#room ul{margin:0;padding:0;list-style:none}#room p{margin:0}#room button,#room input{min-height:38px;font-size:14px;padding:0 10px}#room [hidden]{display:none}#room.closed{width:auto}#room.closed>:not(:first-child){display:none}' }));
-  document.body.append(box);
+  // Still a trial: on the public site the panel is there only for who asks for it (?stanze, or a room link).
+  if (location.hostname !== 'remvil.github.io' || code || new URLSearchParams(location.search).has('stanze')) document.body.append(box);
   try { name.value = localStorage.getItem('filo-nickname') || ''; } catch { /* no storage */ }
 
   function paint() {

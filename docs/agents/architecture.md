@@ -30,7 +30,7 @@ Il riconoscimento gira a parte, in `tracker.run()`.
 | `js/tutorial.js` | primo minuto guidato (pizzica, muovi, lascia): legge lo stato di `scene` e non lo cambia; `Tutorial` si prova da solo, `setupTutorial` disegna il riquadro; «già visto» in `localStorage` (`filo-tutorial`) | solo `setupTutorial` usa il DOM |
 | `js/usage.js` | cosa si conta, `VERSION` | DOM |
 | `js/stats.js` | client di `app-stats`, copiato e uguale per più app: non modificarlo qui | DOM |
-| `js/room.js` | stanze (prova, non su `main`): cosa viaggia fra i giocatori, orologio condiviso | no |
+| `js/room.js` | stanze (prova; sul sito il pannello c'è solo con `?stanze` o `#room=`): cosa viaggia fra i giocatori, orologio condiviso | no |
 | `js/room-ui.js` | pannello «Stanza», collegamento, voci degli altri | DOM |
 | `server/` | Worker `filo-filo-rooms`: un Durable Object per stanza che inoltra i messaggi (`relay.js` si prova da solo); serve anche una copia dell'app (`.assetsignore`) | Cloudflare |
 | `js/i18n.js` | tutti i testi in italiano e inglese, scelta della lingua, traduzione della pagina | no (solo `translatePage` usa il DOM) |
